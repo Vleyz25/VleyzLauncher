@@ -119,12 +119,12 @@
       radial-gradient(84px 44px at 90% 100%,#eef6ff 0 60%,transparent 61%),
       linear-gradient(180deg,transparent 45%,rgba(238,246,255,.92) 100%);
     opacity:.55}
-  .garland{position:absolute;left:0;right:0;top:0;height:30px;z-index:40;pointer-events:none}
-  .garland svg{width:100%;height:30px;display:block;overflow:visible}
-  .garland .bulb{animation:bulbGlow 2.6s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 0}
-  .garland .bulbGlow{animation:bulbHalo 2.6s ease-in-out infinite;filter:blur(2.6px)}
-  @keyframes bulbGlow{0%,100%{opacity:.42}50%{opacity:1}}
-  @keyframes bulbHalo{0%,100%{opacity:.08}50%{opacity:.45}}
+  .garland{position:absolute;left:0;right:0;top:0;height:26px;z-index:40;pointer-events:none}
+  .garland svg{width:100%;height:26px;display:block;overflow:visible}
+  .garland .bulb{animation:bulbGlow 2.2s ease-in-out infinite}
+  .garland .bulbGlow{animation:bulbHalo 2.2s ease-in-out infinite;filter:blur(1.8px)}
+  @keyframes bulbGlow{0%,100%{opacity:.55}50%{opacity:1}}
+  @keyframes bulbHalo{0%,100%{opacity:.05}50%{opacity:.3}}
   @media(prefers-reduced-motion:reduce){
     .garland .bulb,.garland .bulbGlow{animation:none}
     .flake{display:none}
@@ -611,52 +611,46 @@
     var host = document.getElementById('garland');
     if(!host) return;
     var ns = 'http://www.w3.org/2000/svg';
-    var W = 1200, H = 30, TOP = 6;
-    function wireY(t){ return TOP + 18 * Math.sin(Math.PI * t); }
+    var W = 1000, H = 26, TOP = 5, DEPTH = 15;
+    function wireY(t){ return TOP + DEPTH * Math.sin(Math.PI * t); }
+
     var svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
     svg.setAttribute('preserveAspectRatio', 'none');
     svg.setAttribute('aria-hidden', 'true');
 
     var d = 'M0 ' + wireY(0).toFixed(1);
-    for(var i = 1; i <= 40; i++){
-      var t = i / 40;
-      d += ' L' + (W * t).toFixed(1) + ' ' + wireY(t).toFixed(1);
+    for(var i = 1; i <= 24; i++){
+      var tt = i / 24;
+      d += ' L' + (W * tt).toFixed(1) + ' ' + wireY(tt).toFixed(1);
     }
     var wire = document.createElementNS(ns, 'path');
     wire.setAttribute('d', d);
     wire.setAttribute('fill', 'none');
-    wire.setAttribute('stroke', '#243148');
-    wire.setAttribute('stroke-width', '1.8');
+    wire.setAttribute('stroke', '#1f2a3d');
+    wire.setAttribute('stroke-width', '1.4');
     wire.setAttribute('stroke-linecap', 'round');
     svg.appendChild(wire);
 
-    var colors = ['#ff5b5b', '#ffc75a', '#5bff9c', '#59b6ff', '#c77dff', '#ff86d8'];
-    var count = 34;
+    var colors = ['#ff6b6b', '#ffcf6b', '#63f5a4', '#5fb8ff', '#b98bff', '#ff8fd8'];
+    var count = 46;
     for(var k = 0; k < count; k++){
       var t = (k + 0.5) / count;
-      var x = (W * t).toFixed(1);
-      var y = (wireY(t) + 1.5).toFixed(1);
+      var cx = (W * t).toFixed(1);
+      var cy = wireY(t).toFixed(1);
       var color = colors[k % colors.length];
-      var delay = (-(k * 0.19)).toFixed(2) + 's';
+      var delay = (-(k * 0.13)).toFixed(2) + 's';
 
-      var glow = document.createElementNS(ns, 'circle');
-      glow.setAttribute('cx', x); glow.setAttribute('cy', y);
-      glow.setAttribute('r', '9'); glow.setAttribute('fill', color);
-      glow.setAttribute('class', 'bulbGlow');
-      glow.style.animationDelay = delay;
-      svg.appendChild(glow);
-
-      var stem = document.createElementNS(ns, 'rect');
-      stem.setAttribute('x', (parseFloat(x) - 1.6).toFixed(1));
-      stem.setAttribute('y', y);
-      stem.setAttribute('width', '3.2'); stem.setAttribute('height', '3.2');
-      stem.setAttribute('rx', '1'); stem.setAttribute('fill', '#2b3a52');
-      svg.appendChild(stem);
+      var halo = document.createElementNS(ns, 'circle');
+      halo.setAttribute('cx', cx); halo.setAttribute('cy', (parseFloat(cy) + 6).toFixed(1));
+      halo.setAttribute('r', '7'); halo.setAttribute('fill', color);
+      halo.setAttribute('class', 'bulbGlow');
+      halo.style.animationDelay = delay;
+      svg.appendChild(halo);
 
       var bulb = document.createElementNS(ns, 'ellipse');
-      bulb.setAttribute('cx', x); bulb.setAttribute('cy', (parseFloat(y) + 7).toFixed(1));
-      bulb.setAttribute('rx', '3.6'); bulb.setAttribute('ry', '4.8');
+      bulb.setAttribute('cx', cx); bulb.setAttribute('cy', (parseFloat(cy) + 6).toFixed(1));
+      bulb.setAttribute('rx', '2.6'); bulb.setAttribute('ry', '3.6');
       bulb.setAttribute('fill', color);
       bulb.setAttribute('class', 'bulb');
       bulb.style.animationDelay = delay;
