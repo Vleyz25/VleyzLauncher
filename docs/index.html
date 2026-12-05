@@ -248,8 +248,8 @@
   footer .made span{color:var(--green2)}
 
   /* ---------- скриншоты ---------- */
-  .shots{display:grid;grid-template-columns:1fr 1fr;gap:20px}
-  @media(max-width:900px){.shots{grid-template-columns:1fr}}
+  .shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(620px,1fr));gap:22px}
+  @media(max-width:700px){.shots{grid-template-columns:1fr}}
   .shots figure{background:#0d1420;border:1px solid var(--line);border-radius:12px;overflow:hidden;
     box-shadow:var(--shadow);cursor:zoom-in;margin:0;transition:border-color .2s,box-shadow .2s}
   .shots figure:hover{border-color:rgba(143,198,247,.5);box-shadow:0 16px 44px rgba(0,0,0,.5)}
