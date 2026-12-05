@@ -248,11 +248,22 @@
   footer .made span{color:var(--green2)}
 
   /* ---------- скриншоты ---------- */
-  .shots{display:grid;grid-template-columns:1fr 1fr;gap:18px}
-  @media(max-width:860px){.shots{grid-template-columns:1fr}}
-  .shots figure{background:#0d1420;border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:var(--shadow)}
-  .shots img{display:block;width:100%;height:auto}
-  .shots figcaption{padding:10px 16px;color:var(--muted);font-size:13.5px;border-top:1px solid var(--line)}
+  .shots{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  @media(max-width:900px){.shots{grid-template-columns:1fr}}
+  .shots figure{background:#0d1420;border:1px solid var(--line);border-radius:12px;overflow:hidden;
+    box-shadow:var(--shadow);cursor:zoom-in;margin:0;transition:border-color .2s,box-shadow .2s}
+  .shots figure:hover{border-color:rgba(143,198,247,.5);box-shadow:0 16px 44px rgba(0,0,0,.5)}
+  .shots img{display:block;width:100%;height:auto;aspect-ratio:1180/724;object-fit:cover}
+  .shots figcaption{padding:11px 16px;color:var(--muted);font-size:13.5px;border-top:1px solid var(--line)}
+  .lightbox{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;
+    padding:24px;background:rgba(6,9,14,.92);backdrop-filter:blur(6px);cursor:zoom-out}
+  .lightbox.on{display:flex}
+  .lightbox img{max-width:100%;max-height:100%;border-radius:10px;border:1px solid var(--line);
+    box-shadow:0 24px 70px rgba(0,0,0,.7)}
+  .lightbox .close{position:absolute;top:16px;right:20px;width:40px;height:40px;border-radius:10px;
+    border:1px solid var(--line);background:rgba(20,28,43,.9);color:var(--text);font-size:20px;
+    line-height:1;cursor:pointer}
+  .shots-hint{margin-top:14px;color:var(--muted);font-size:13px;text-align:center}
 
   .reveal{opacity:0;transform:translateY(26px);transition:opacity .6s ease,transform .6s ease}
   .reveal.on{opacity:1;transform:none}
@@ -404,13 +415,17 @@
 <section id="screens" style="padding-top:20px">
   <div class="wrap">
     <h2 class="sec-title reveal">Как выглядит</h2>
-    <p class="sec-sub reveal">Настоящие скриншоты: тёмная и светлая темы, версии, серверы и моды.</p>
+    <p class="sec-sub reveal">Снято в версии 2.1.0 без обработки: тёмная и светлая темы, версии, серверы, моды и настройки.</p>
     <div class="shots">
-      <figure class="reveal"><img src="screenshots/home.png" alt="Главная страница Vleyz Launcher" loading="lazy"><figcaption>Главная и запуск</figcaption></figure>
-      <figure class="reveal"><img src="screenshots/versions.png" alt="Выбор версии Minecraft и загрузчика" loading="lazy"><figcaption>Версии Mojang и загрузчики</figcaption></figure>
-      <figure class="reveal"><img src="screenshots/servers.png" alt="Список серверов с пингом" loading="lazy"><figcaption>Серверы с пингом</figcaption></figure>
-      <figure class="reveal"><img src="screenshots/home-light.png" alt="Светлая тема лаунчера" loading="lazy"><figcaption>Светлая тема</figcaption></figure>
+      <figure class="reveal"><img src="screenshots/home.png" width="1180" height="724" alt="Главная страница Vleyz Launcher с выбранной версией и кнопкой Играть" loading="lazy"><figcaption>Главная и запуск</figcaption></figure>
+      <figure class="reveal"><img src="screenshots/versions.png" width="1180" height="724" alt="Каталог версий Minecraft и выбор загрузчика" loading="lazy"><figcaption>Версии Mojang и загрузчики</figcaption></figure>
+      <figure class="reveal"><img src="screenshots/servers.png" width="1180" height="724" alt="Список серверов с пингом" loading="lazy"><figcaption>Серверы с пингом</figcaption></figure>
+      <figure class="reveal"><img src="screenshots/mods.png" width="1180" height="724" alt="Моды из Modrinth и каталог" loading="lazy"><figcaption>Моды и каталог</figcaption></figure>
+      <figure class="reveal"><img src="screenshots/settings.png" width="1180" height="724" alt="Настройки лаунчера: ник, память, Java, тема" loading="lazy"><figcaption>Настройки и тема</figcaption></figure>
+      <figure class="reveal"><img src="screenshots/home-light.png" width="1180" height="724" alt="Светлая тема лаунчера" loading="lazy"><figcaption>Светлая тема</figcaption></figure>
     </div>
+    <p class="shots-hint reveal">Клик по снимку открывает его в полном размере</p>
+    <div class="lightbox" id="lightbox"><button class="close" type="button" aria-label="Закрыть">×</button><img alt=""></div>
   </div>
 </section>
 
@@ -773,6 +788,23 @@
       m[i].l=1*new Date();k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,
       k.src=r,a.parentNode.insertBefore(k,a)})(window,document,'script','https://mc.yandex.ru/metrika/tag.js','ym');
     ym(METRIKA_ID,'init',{clickmap:true,trackLinks:true,accurateTrackBounce:true,webvisor:true});
+  })();
+
+  // просмотр скриншотов в полном размере
+  (function(){
+    var box=document.getElementById('lightbox');
+    if(!box) return;
+    var pic=box.querySelector('img');
+    function close(){ box.classList.remove('on'); pic.removeAttribute('src'); }
+    document.querySelectorAll('.shots figure img').forEach(function(img){
+      img.addEventListener('click', function(){
+        pic.src = img.currentSrc || img.src;
+        pic.alt = img.alt || '';
+        box.classList.add('on');
+      });
+    });
+    box.addEventListener('click', close);
+    document.addEventListener('keydown', function(e){ if(e.key === 'Escape') close(); });
   })();
 
   // плавное появление секций

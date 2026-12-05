@@ -185,9 +185,9 @@ class Snow:
             flake["halo"] = None
 
     def _lower_flakes(self) -> None:
-        """Хлопья падают поверх интерфейса, но приглушённо, чтобы не мешать читать."""
+        """Хлопья остаются над фоном, но под панелями и текстом, чтобы не мешать читать."""
         try:
-            self.cv.tag_raise(self.layer)
+            self.cv.tag_raise(self.layer, "bg_glow")
         except Exception:
             pass
 
