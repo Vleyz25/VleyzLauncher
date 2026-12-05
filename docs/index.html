@@ -54,6 +54,8 @@
   img{image-rendering:pixelated}
 
   /* ---------- фон: звёзды и кубы ---------- */
+  :root{--ice:#bfe3ff;--ice2:#8fc6f7}
+
   .sky{position:fixed;inset:0;z-index:-2;background:
     radial-gradient(1200px 600px at 70% -10%, #16233c 0%, transparent 60%),
     radial-gradient(900px 500px at 10% 110%, #12261a 0%, transparent 55%),
@@ -73,6 +75,29 @@
     radial-gradient(900px 520px at 20% -8%, rgba(120,180,255,.16) 0%, transparent 62%),
     radial-gradient(800px 460px at 85% 4%, rgba(150,205,255,.12) 0%, transparent 60%),
     linear-gradient(180deg, rgba(24,40,66,.55) 0%, transparent 42%);}
+  .aurora{position:fixed;left:-20%;right:-20%;top:-12%;height:72vh;z-index:-2;pointer-events:none;
+    opacity:0;filter:blur(46px);mix-blend-mode:screen;
+    background:
+      radial-gradient(60% 46% at 24% 34%, rgba(90,235,190,.30), transparent 70%),
+      radial-gradient(52% 40% at 58% 22%, rgba(110,190,255,.28), transparent 70%),
+      radial-gradient(46% 34% at 82% 42%, rgba(190,140,255,.22), transparent 72%);
+    animation:auroraSway 26s ease-in-out infinite alternate, auroraIn 2.4s ease .2s forwards}
+  @keyframes auroraIn{to{opacity:.85}}
+  @keyframes auroraSway{
+    0%{transform:translate3d(-4%,0,0) scaleY(1) skewX(0deg)}
+    50%{transform:translate3d(3%,-3%,0) scaleY(1.14) skewX(4deg)}
+    100%{transform:translate3d(6%,2%,0) scaleY(.94) skewX(-3deg)}
+  }
+  .moon{position:fixed;right:6%;top:9%;width:76px;height:76px;z-index:-1;border-radius:50%;pointer-events:none;
+    background:radial-gradient(circle at 36% 34%, #f4faff 0 46%, #cfe4f8 62%, #a9c9e6 100%);
+    box-shadow:0 0 34px 12px rgba(190,222,255,.22),0 0 110px 46px rgba(150,200,255,.14);
+    animation:moonPulse 9s ease-in-out infinite}
+  @keyframes moonPulse{0%,100%{box-shadow:0 0 30px 10px rgba(190,222,255,.20),0 0 100px 40px rgba(150,200,255,.12)}
+    50%{box-shadow:0 0 46px 18px rgba(200,230,255,.30),0 0 140px 62px rgba(150,200,255,.18)}}
+  .haze{position:fixed;left:-30%;right:-30%;top:0;height:58vh;z-index:-1;pointer-events:none;opacity:.5;
+    background:linear-gradient(100deg,transparent 20%,rgba(190,225,255,.14) 42%,rgba(210,235,255,.06) 55%,transparent 76%);
+    filter:blur(24px);animation:hazeDrift 18s ease-in-out infinite alternate}
+  @keyframes hazeDrift{0%{transform:translate3d(-8%,0,0)}100%{transform:translate3d(10%,2%,0)}}
   .snowscape{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
   .flake{position:absolute;top:-14px;border-radius:50%;background:#fff;
     box-shadow:0 0 8px rgba(210,232,255,.75);animation:fall linear infinite;will-change:transform}
@@ -159,6 +184,12 @@
   @media(max-width:560px){.grid{grid-template-columns:1fr}}
   .card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:12px;padding:26px 24px;transition:transform .2s,border-color .2s,box-shadow .2s;position:relative;overflow:hidden}
   .card::before{content:"";position:absolute;left:0;right:0;top:0;height:44px;pointer-events:none;background:linear-gradient(180deg,rgba(190,222,255,.10),transparent)}
+  .card::after{content:"";position:absolute;top:-60%;left:-40%;width:52%;height:220%;pointer-events:none;opacity:0;
+    transform:rotate(18deg);background:linear-gradient(90deg,transparent,rgba(210,235,255,.16),transparent);
+    transition:opacity .35s ease}
+  .card:hover::after{opacity:1;animation:cardSweep 1.5s ease}
+  @keyframes cardSweep{0%{left:-40%}100%{left:120%}}
+  .card:hover{border-color:rgba(143,198,247,.55)!important;box-shadow:0 14px 40px rgba(0,0,0,.45),0 0 0 1px rgba(143,198,247,.18),0 0 34px rgba(120,170,230,.14)!important}
   .card:hover{transform:translateY(-5px);border-color:#3b7a2b;box-shadow:0 14px 40px rgba(0,0,0,.45)}
   .card .ico{width:52px;height:52px;display:flex;align-items:center;justify-content:center;font-size:26px;margin-bottom:16px;
     background:rgba(85,193,59,.12);border:1px solid rgba(85,193,59,.35);border-radius:10px}
@@ -250,15 +281,35 @@
     background:radial-gradient(1000px 520px at 50% -10%, rgba(160,205,255,.18), transparent 65%)}
   .flake::after{content:"";position:absolute;inset:0;border-radius:50%;
     box-shadow:0 0 10px rgba(220,240,255,.9)}
-  @media(prefers-reduced-motion:reduce){.frost,.snowbank,.sheen{opacity:.4}}
+  .icicles{position:absolute;left:0;right:0;bottom:-2px;height:56px;pointer-events:none;z-index:39;opacity:.9}
+  .icicles svg{width:100%;height:56px;display:block}
+  .icicles .ice{fill:url(#iceGrad);filter:drop-shadow(0 0 6px rgba(190,230,255,.45))}
+  .ice-edge{position:fixed;left:0;right:0;bottom:0;height:70px;z-index:39;pointer-events:none;opacity:.55;
+    background:
+      linear-gradient(180deg,transparent 30%,rgba(214,236,255,.30) 74%,rgba(236,246,255,.72) 100%),
+      repeating-linear-gradient(90deg,rgba(255,255,255,.55) 0 3px,transparent 3px 26px)}
+  .ice-edge::after{content:"";position:absolute;right:12%;top:0;width:20px;height:100%;
+    background:linear-gradient(180deg,transparent,rgba(210,236,255,.5));clip-path:polygon(50% 100%,0 0,100% 0)}
+  .cursor-lamp{position:fixed;width:340px;height:340px;left:0;top:0;z-index:1;pointer-events:none;opacity:0;
+    transform:translate3d(-50%,-50%,0);border-radius:50%;mix-blend-mode:screen;
+    background:radial-gradient(circle,rgba(160,205,255,.13),rgba(160,205,255,.05) 42%,transparent 66%);
+    transition:opacity .5s ease}
+  @media(prefers-reduced-motion:reduce){.frost,.snowbank,.sheen{opacity:.4}
+    .aurora,.haze,.moon,.cursor-lamp{animation:none!important}
+    .aurora{opacity:.5}.card:hover::after{animation:none}}
 </style>
 </head>
 <body>
 <div class="sky"></div>
 <div class="winter-sky"></div>
+<div class="aurora"></div>
+<div class="haze"></div>
+<div class="moon"></div>
+<div class="cursor-lamp" id="lamp"></div>
 <div class="snowscape" id="snowscape"></div>
 <div class="frost"></div>
 <div class="snowbank"></div>
+<div class="ice-edge"></div>
 <div class="sheen"></div>
 <div class="stars" id="stars"></div>
 <div class="cube" style="width:70px;height:70px;left:6%;top:16%"></div>
@@ -269,6 +320,20 @@
 
 <header>
   <div class="garland" id="garland"></div>
+  <div class="icicles" aria-hidden="true">
+    <svg viewBox="0 0 1200 56" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="iceGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#f2fbff" stop-opacity=".95"/>
+          <stop offset="70%" stop-color="#c8e5ff" stop-opacity=".55"/>
+          <stop offset="100%" stop-color="#a9d3f7" stop-opacity=".12"/>
+        </linearGradient>
+      </defs>
+      <g class="ice">
+        <path d="M0 0 L1200 0 L1200 8 L1170 8 L1160 34 L1150 8 L1120 8 L1108 22 L1096 8 L1050 8 L1038 44 L1026 8 L995 8 L985 26 L975 8 L930 8 L918 50 L906 8 L870 8 L860 20 L850 8 L810 8 L798 38 L786 8 L745 8 L735 24 L725 8 L690 8 L678 46 L666 8 L625 8 L615 28 L605 8 L560 8 L548 36 L536 8 L500 8 L490 22 L480 8 L440 8 L428 42 L416 8 L380 8 L370 26 L360 8 L320 8 L308 34 L296 8 L255 8 L245 20 L235 8 L200 8 L188 48 L176 8 L140 8 L130 24 L120 8 L80 8 L70 36 L60 8 L20 8 L10 22 L0 22 Z"/>
+      </g>
+    </svg>
+  </div>
   <nav class="nav">
     <a class="brand" href="#">
       <img src="vleyz-icon.png" alt="Vleyz">
@@ -482,6 +547,56 @@
   Vleyz Launcher — фанатский проект. Minecraft — торговая марка Mojang Studios.<br>
   Сайт и лаунчер не связаны с Mojang Studios и Microsoft.
 </footer>
+
+
+  // ---------- зимние эффекты ----------
+  (function(){
+    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var lamp = document.getElementById('lamp');
+    if(lamp && !reduced){
+      var tx = -999, ty = -999, cx = -999, cy = -999, raf = 0;
+      function tick(){
+        cx += (tx - cx) * 0.12;
+        cy += (ty - cy) * 0.12;
+        lamp.style.transform = 'translate3d(' + cx + 'px,' + cy + 'px,0) translate(-50%,-50%)';
+        if(Math.abs(tx - cx) > 0.5 || Math.abs(ty - cy) > 0.5){ raf = requestAnimationFrame(tick); }
+        else { raf = 0; }
+      }
+      document.addEventListener('mousemove', function(e){
+        tx = e.clientX; ty = e.clientY;
+        if(cx < 0){ cx = tx; cy = ty; }
+        lamp.style.opacity = '1';
+        if(!raf){ raf = requestAnimationFrame(tick); }
+      }, {passive:true});
+      document.addEventListener('mouseleave', function(){ lamp.style.opacity = '0'; });
+    }
+
+    // иней по краям: редкие кристаллы
+    if(!reduced){
+      var crust = document.createElement('div');
+      crust.style.cssText = 'position:fixed;inset:0;z-index:8;pointer-events:none;mix-blend-mode:screen;opacity:.85';
+      var svgNs = 'http://www.w3.org/2000/svg';
+      var s = document.createElementNS(svgNs, 'svg');
+      s.setAttribute('viewBox', '0 0 100 100');
+      s.setAttribute('preserveAspectRatio', 'none');
+      s.style.cssText = 'width:100%;height:100%;display:block';
+      var corners = [[0,0],[100,0],[0,100],[100,100]];
+      for(var c = 0; c < corners.length; c++){
+        var p = document.createElementNS(svgNs, 'path');
+        var x = corners[c][0], y = corners[c][1];
+        var sx = x === 0 ? 1 : -1, sy = y === 0 ? 1 : -1;
+        p.setAttribute('d', 'M' + x + ' ' + y +
+          ' L' + (x + 26*sx) + ' ' + y +
+          ' L' + (x + 5*sx) + ' ' + (y + 4*sy) +
+          ' L' + (x + 3*sx) + ' ' + (y + 22*sy) +
+          ' L' + x + ' ' + (y + 6*sy) + ' Z');
+        p.setAttribute('fill', 'rgba(206,233,255,.10)');
+        s.appendChild(p);
+      }
+      crust.appendChild(s);
+      document.body.appendChild(crust);
+    }
+  })();
 
 <script>
   // новогодняя гирлянда в шапке
