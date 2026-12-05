@@ -119,20 +119,22 @@
       radial-gradient(84px 44px at 90% 100%,#eef6ff 0 60%,transparent 61%),
       linear-gradient(180deg,transparent 45%,rgba(238,246,255,.92) 100%);
     opacity:.55}
-  .garland{position:absolute;left:0;right:0;top:0;height:16px;z-index:40;pointer-events:none}
-  .garland svg{width:100%;height:16px;display:block;overflow:visible}
-  .bulb{animation:bulbGlow 2.4s ease-in-out infinite}
-  @keyframes bulbGlow{0%,100%{opacity:.6}50%{opacity:1}}
+  .garland{position:absolute;left:0;right:0;top:0;height:30px;z-index:40;pointer-events:none}
+  .garland svg{width:100%;height:30px;display:block;overflow:visible}
+  .garland .bulb{animation:bulbGlow 2.6s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 0}
+  .garland .bulbGlow{animation:bulbHalo 2.6s ease-in-out infinite;filter:blur(2.6px)}
+  @keyframes bulbGlow{0%,100%{opacity:.42}50%{opacity:1}}
+  @keyframes bulbHalo{0%,100%{opacity:.08}50%{opacity:.45}}
   @media(prefers-reduced-motion:reduce){
-    .bulb{animation:none}
+    .garland .bulb,.garland .bulbGlow{animation:none}
     .flake{display:none}
   }
 
   .wrap{max-width:1080px;margin:0 auto;padding:0 22px}
 
   /* ---------- шапка ---------- */
-  header{position:sticky;top:0;z-index:50;background:rgba(11,14,20,.82);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-  .nav{display:flex;align-items:center;gap:26px;padding:14px 22px;max-width:1080px;margin:0 auto}
+  header{position:sticky;top:0;z-index:50;padding-top:18px;background:rgba(11,14,20,.82);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  .nav{display:flex;align-items:center;gap:26px;padding:22px 22px 14px;max-width:1080px;margin:0 auto}
   .brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--text)}
   .brand img{width:34px;height:34px;border:2px solid #000;box-shadow:0 0 0 2px var(--line),0 4px 14px rgba(0,0,0,.5)}
   .brand b{font-family:'Pixelify Sans';font-size:21px;line-height:1}
@@ -606,36 +608,59 @@
 <script>
   // новогодняя гирлянда в шапке
   (function(){
-    var host=document.getElementById('garland');
+    var host = document.getElementById('garland');
     if(!host) return;
-    var colors=['#ff4d4d','#ffc44d','#4dff8b','#4da6ff','#c77dff','#ff7ad9'];
-    var ns='http://www.w3.org/2000/svg';
-    var svg=document.createElementNS(ns,'svg');
-    svg.setAttribute('viewBox','0 0 1000 34');
-    svg.setAttribute('preserveAspectRatio','none');
-    var wire=document.createElementNS(ns,'path');
-    wire.setAttribute('d','M0 4 Q250 30 500 4 T1000 4');
-    wire.setAttribute('fill','none');
-    wire.setAttribute('stroke','#2a3850');
-    wire.setAttribute('stroke-width','1.6');
+    var ns = 'http://www.w3.org/2000/svg';
+    var W = 1200, H = 30, TOP = 6;
+    function wireY(t){ return TOP + 18 * Math.sin(Math.PI * t); }
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('aria-hidden', 'true');
+
+    var d = 'M0 ' + wireY(0).toFixed(1);
+    for(var i = 1; i <= 40; i++){
+      var t = i / 40;
+      d += ' L' + (W * t).toFixed(1) + ' ' + wireY(t).toFixed(1);
+    }
+    var wire = document.createElementNS(ns, 'path');
+    wire.setAttribute('d', d);
+    wire.setAttribute('fill', 'none');
+    wire.setAttribute('stroke', '#243148');
+    wire.setAttribute('stroke-width', '1.8');
+    wire.setAttribute('stroke-linecap', 'round');
     svg.appendChild(wire);
-    var count=38;
-    for(var i=0;i<count;i++){
-      var t=i/(count-1);
-      // точка на той же кривой, что и провод
-      var x=1000*t;
-      var y=4+26*Math.sin(Math.PI*t);
-      var g=document.createElementNS(ns,'circle');
-      g.setAttribute('cx',x); g.setAttribute('cy',y+6); g.setAttribute('r','7');
-      g.setAttribute('fill',colors[i%colors.length]);
-      g.setAttribute('opacity','0.18');
-      svg.appendChild(g);
-      var b=document.createElementNS(ns,'circle');
-      b.setAttribute('cx',x); b.setAttribute('cy',y+6); b.setAttribute('r','3.4');
-      b.setAttribute('fill',colors[i%colors.length]);
-      b.setAttribute('class','bulb');
-      b.style.animationDelay=(-(i*0.17)).toFixed(2)+'s';
-      svg.appendChild(b);
+
+    var colors = ['#ff5b5b', '#ffc75a', '#5bff9c', '#59b6ff', '#c77dff', '#ff86d8'];
+    var count = 34;
+    for(var k = 0; k < count; k++){
+      var t = (k + 0.5) / count;
+      var x = (W * t).toFixed(1);
+      var y = (wireY(t) + 1.5).toFixed(1);
+      var color = colors[k % colors.length];
+      var delay = (-(k * 0.19)).toFixed(2) + 's';
+
+      var glow = document.createElementNS(ns, 'circle');
+      glow.setAttribute('cx', x); glow.setAttribute('cy', y);
+      glow.setAttribute('r', '9'); glow.setAttribute('fill', color);
+      glow.setAttribute('class', 'bulbGlow');
+      glow.style.animationDelay = delay;
+      svg.appendChild(glow);
+
+      var stem = document.createElementNS(ns, 'rect');
+      stem.setAttribute('x', (parseFloat(x) - 1.6).toFixed(1));
+      stem.setAttribute('y', y);
+      stem.setAttribute('width', '3.2'); stem.setAttribute('height', '3.2');
+      stem.setAttribute('rx', '1'); stem.setAttribute('fill', '#2b3a52');
+      svg.appendChild(stem);
+
+      var bulb = document.createElementNS(ns, 'ellipse');
+      bulb.setAttribute('cx', x); bulb.setAttribute('cy', (parseFloat(y) + 7).toFixed(1));
+      bulb.setAttribute('rx', '3.6'); bulb.setAttribute('ry', '4.8');
+      bulb.setAttribute('fill', color);
+      bulb.setAttribute('class', 'bulb');
+      bulb.style.animationDelay = delay;
+      svg.appendChild(bulb);
     }
     host.appendChild(svg);
   })();
