@@ -371,7 +371,7 @@
   </div>
   <div class="meta">
     <span class="chip"><b id="fsize">≈ 24 МБ</b> · установщик</span>
-    <span class="chip"><b id="dls">—</b> · установок</span>
+    <span class="chip"><b id="dls">—</b> · скачиваний установщика</span>
     <span class="chip"><b>Windows 10 / 11</b> · 64-bit</span>
     <span class="chip"><b>Microsoft и Ely.by</b> · вход по коду</span>
     <span class="chip"><b>Java не нужна</b> — скачается сама</span>
@@ -761,27 +761,13 @@
     });
   })();
 
-  // счётчик посещений: впиши номер счётчика Яндекс.Метрики вместо 0 — скрипт включится сам
+  // посещения: только просмотр статистики из Метрики, без записи на каждый заход.
+  // Счётчик abacus здесь не нужен: он прибавлял единицу на каждое обновление
+  // страницы, и «посещений» получалось больше, чем людей.
   (function(){
     var METRIKA_ID = 0;
-    // посещения до подключения Метрики (учтены вручную)
-    var BASE_VISITS = 5;
-    var vEl=document.getElementById('stat-visits');
-    if(vEl) vEl.textContent=String(BASE_VISITS);
-    // живой счётчик: каждый заход на сайт сразу прибавляет единицу.
-    // Сервис бесплатный и иногда отвечает ошибкой — поэтому до трёх попыток.
-    (function ping(attempt){
-      fetch('https://abacus.jasoncameron.dev/hit/vleyzlauncher/site-visits-v2',{cache:'no-store'})
-        .then(function(r){return r.ok?r.json():null})
-        .then(function(d){
-          if(!d || typeof d.value==='undefined') throw new Error('нет значения');
-          var all=BASE_VISITS+(Number(d.value||0)||0);
-          if(vEl) vEl.textContent=all.toLocaleString('ru-RU');
-        })
-        .catch(function(){
-          if(attempt<2) setTimeout(function(){ping(attempt+1);},1500);
-        });
-    })(0);
+    var vEl = document.getElementById('stat-visits');
+    if(vEl) vEl.textContent = '—';
     if(!METRIKA_ID) return;
     (function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
       m[i].l=1*new Date();k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,
