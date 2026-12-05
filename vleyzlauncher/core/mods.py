@@ -155,6 +155,28 @@ def list_mods(data_dir: Path, instance_id: str | None = None) -> list[dict]:
     return items
 
 
+def find(
+    data_dir: Path,
+    query: str,
+    instance_id: str | None = None,
+    enabled: bool | None = None,
+) -> dict | None:
+    """Ищет мод по имени или идентификатору внутри имени.
+
+    ``enabled`` ограничивает поиск: True только включённые, False только
+    отключённые. Возвращает первый подходящий элемент или None.
+    """
+    needle = str(query or "").strip().lower()
+    if not needle:
+        return None
+    for item in list_mods(data_dir, instance_id):
+        if enabled is not None and item["enabled"] != enabled:
+            continue
+        if needle in str(item["name"]).lower():
+            return item
+    return None
+
+
 def signature(items: list[dict]) -> tuple:
     """Сигнатура папки: меняется, когда файлы меняются во время работы."""
     return tuple((item["name"], item["enabled"], item["size"]) for item in items)

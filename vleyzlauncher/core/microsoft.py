@@ -236,6 +236,59 @@ def account(cfg: dict) -> dict:
     return stored if isinstance(stored, dict) else {}
 
 
+MAX_ACCOUNTS = 8
+
+
+def accounts(cfg: dict) -> list[dict]:
+    """Сохранённые входы Microsoft: активный плюс остальные из списка."""
+    raw = cfg.get("ms_accounts")
+    saved: list[dict] = []
+    if isinstance(raw, list):
+        saved = [item for item in raw if isinstance(item, dict) and item.get("profile_id")]
+    current = account(cfg)
+    if current.get("profile_id") and all(
+        item.get("profile_id") != current.get("profile_id") for item in saved
+    ):
+        saved.insert(0, dict(current))
+    return saved[:MAX_ACCOUNTS]
+
+
+def remember(cfg: dict) -> None:
+    """Кладёт текущий вход в список аккаунтов, не теряя остальные."""
+    current = account(cfg)
+    if not current.get("profile_id"):
+        return
+    items = [
+        item for item in accounts(cfg)
+        if item.get("profile_id") != current.get("profile_id")
+    ]
+    items.insert(0, dict(current))
+    cfg["ms_accounts"] = items[:MAX_ACCOUNTS]
+
+
+def switch(cfg: dict, profile_id: str) -> bool:
+    """Делает сохранённый аккаунт активным."""
+    marker = str(profile_id or "")
+    for item in accounts(cfg):
+        if str(item.get("profile_id") or "") == marker:
+            cfg["microsoft_auth"] = dict(item)
+            cfg["account_mode"] = "microsoft"
+            return True
+    return False
+
+
+def forget(cfg: dict, profile_id: str) -> bool:
+    """Удаляет аккаунт из списка; активный вход тоже сбрасывается."""
+    marker = str(profile_id or "")
+    kept = [item for item in accounts(cfg) if str(item.get("profile_id") or "") != marker]
+    if len(kept) == len(accounts(cfg)):
+        return False
+    cfg["ms_accounts"] = kept
+    if str(account(cfg).get("profile_id") or "") == marker:
+        logout(cfg)
+    return True
+
+
 def connected(cfg: dict) -> bool:
     stored = account(cfg)
     return bool(stored.get("access_token") and stored.get("profile_id") and stored.get("profile_name"))
@@ -253,6 +306,7 @@ def apply(cfg: dict, data: dict) -> dict:
         "xuid": str(data.get("xuid") or previous.get("xuid") or ""),
     }
     cfg["microsoft_auth"] = stored
+    remember(cfg)
     return stored
 
 

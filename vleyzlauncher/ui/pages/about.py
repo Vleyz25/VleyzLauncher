@@ -58,5 +58,7 @@ def draw_page(app: "Launcher") -> None:
                           command=app._export_diagnostics, kind="ghost", size=9)
     news = CanvasButton(app, CX0 + 644, 580, CX0 + 844, 620, "Что нового",
                         command=app._open_news_modal, kind="ghost", size=9)
-    app.page_buttons.extend([check, crash, report, news])
+    privacy = CanvasButton(app, CX0 + 856, 580, CX0 + 1060, 620, "Конфиденциальность",
+                           command=app._open_privacy, kind="ghost", size=9)
+    app.page_buttons.extend([check, crash, report, news, privacy])
     draw.text(cv, CX1 - 28, 632, "Сделал vleyz", 9, theme.DIM, "normal", "e", "page")

@@ -43,6 +43,15 @@ def rr(cv, x0, y0, x1, y1, radius=12, fill=None, outline=None, width=1, tags=Non
     )
 
 
+def soft_shadow(cv, x0, y0, x1, y1, radius=16, tags=None, spread=2):
+    """Мягкая тень под карточкой: три слоя с нарастающей плотностью."""
+    base = theme.PANEL
+    for step in range(spread, 0, -1):
+        color = mix(base, "#000000", 0.18 / step)
+        rr(cv, x0, y0 + step, x1, y1 + step, radius, fill=color, outline="",
+           tags=tags)
+
+
 def gradient_vertical(cv, x0, y0, x1, y1, top, bottom, radius=0, tags=None):
     """Вертикальный градиент с честными скруглениями по краям."""
     items = []
@@ -117,6 +126,13 @@ def cube(cv, cx, cy, size, base, tags=None, top_light=0.34, side_dark=0.3):
         cv.create_polygon(left, fill=mix(base, "#000000", side_dark), outline="", tags=tags),
         cv.create_polygon(right, fill=mix(base, "#000000", 0.12), outline="", tags=tags),
     ]
+    edge = mix(base, "#FFFFFF", 0.45)
+    ids.append(cv.create_line(cx - half, cy - quarter, cx, cy, cx + half, cy - quarter,
+                              fill=edge, width=1, tags=tags))
+    ids.append(cv.create_line(cx - half, cy - quarter, cx - half, cy + quarter,
+                              fill=mix(base, "#FFFFFF", 0.18), width=1, tags=tags))
+    ids.append(cv.create_line(cx, cy + half, cx + half, cy + quarter,
+                              fill=mix(base, "#000000", side_dark + 0.2), width=1, tags=tags))
     return ids
 
 

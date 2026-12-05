@@ -32,6 +32,7 @@ from ..core import modrinth as modrinth_core
 from ..core import modupdates as modupdates_core
 from ..core import packs as packs_core
 from ..core import pack_export
+from ..core import playtime as playtime_core
 from ..core import paths
 from ..core import profiles as profiles_core
 from ..core import servers as servers_core
@@ -40,7 +41,7 @@ from ..core import updates as updates_core
 from ..core import versions as version_core
 from ..core.installer import InstallError, Installer, Progress, uninstall
 from ..core.net import DownloadCancelled
-from . import draw, pages, theme
+from . import draw, festive, pages, theme
 from .layout import (
     BAR_H,
     BAR_X0,
@@ -199,6 +200,8 @@ class Launcher(tk.Tk):
         self._draw_background()
         self._draw_titlebar()
         self._draw_sidebar()
+        self._snow = festive.Snow(self, W, H)
+        self._snow.start()
         self._show_page("home")
         self._draw_taskbar_icon()
         self.deiconify()
@@ -230,6 +233,7 @@ class Launcher(tk.Tk):
         draw.cube(cv, 24, 23, 16, theme.ACCENT, tags="drag")
         draw.text(cv, 40, 23, "VLEYZ", 10, theme.TEXT, "bold", "w", "drag")
         draw.text(cv, 82, 23, "LAUNCHER", 9, theme.DIM, "normal", "w", "drag")
+        festive.garland(cv, 140, W - 110, 8, spacing=26, tags="gar")
 
         self.close_id = draw.rr(cv, W - 60, 10, W - 28, 36, 8, fill=theme.TITLEBAR, outline="", tags="win_close")
         self.min_id = draw.rr(cv, W - 96, 10, W - 64, 36, 8, fill=theme.TITLEBAR, outline="", tags="win_min")
@@ -373,6 +377,10 @@ class Launcher(tk.Tk):
             webbrowser.open(updates_core.download_url(info))
             return
         self._download_update(info)
+
+    def _open_privacy(self) -> None:
+        """Открывает политику конфиденциальности на сайте проекта."""
+        webbrowser.open("https://vleyz25.github.io/VleyzLauncher/privacy.html")
 
     def _open_update(self) -> None:
         info = self.update_info or {}
@@ -968,6 +976,11 @@ class Launcher(tk.Tk):
         draw.text(cv, RP_X0, 650, f"ник: {nick}", 7, theme.DIM, "normal", "w", "page")
         draw.text(cv, RP_X1, 650, self.java_text, 7,
                   theme.ACCENT if self.java_ok else theme.DANGER, "normal", "e", "page")
+        spent = playtime_core.total(self.cfg, self.installed_id) if self.installed_id else 0
+        if spent:
+            draw.text(cv, RP_X0, 636,
+                      f"наиграно {playtime_core.human(spent)}", 7, theme.MUTED,
+                      "normal", "w", "page")
         self.log_id = draw.text(cv, RP_X0, 668, self.log_lines[-1] if self.log_lines else "Готово к установке",
                                 7, theme.DIM, "normal", "w", "page", width=218)
 
@@ -1216,6 +1229,8 @@ class Launcher(tk.Tk):
             self._draw_gigachat(px0, px1, py0, py1)
         elif self.modal == "crash":
             self._draw_crash(px0, px1, py0, py1)
+        elif self.modal == "launch-check":
+            self._draw_launch_check(px0, px1, py0, py1)
         elif self.modal == "modpack":
             pages.draw_pack_detail(self, px0, px1, py0, py1)
         elif self.modal == "news":
@@ -1230,6 +1245,45 @@ class Launcher(tk.Tk):
             self._draw_skin(px0, px1, py0, py1)
         else:
             self._draw_profile_form(px0, px1, py0, py1)
+
+    def _draw_launch_check(self, px0, px1, py0, py1) -> None:
+        """Показывает проблемы сборки перед запуском игры."""
+        cv = self.canvas
+        issues = list(getattr(self, "check_issues", []) or [])
+        draw.text(cv, px0 + 28, py0 + 34, "Проверка перед запуском", 14, theme.TEXT,
+                  "bold", "w", "modal")
+        draw.text(cv, px0 + 28, py0 + 56, f"Замечаний: {len(issues)}", 8, theme.MUTED,
+                  "normal", "w", "modal")
+        close = CanvasButton(self, px1 - 62, py0 + 20, px1 - 24, py0 + 52, "?",
+                             command=self._close_modal, kind="ghost", size=12)
+        self.modal_buttons.append(close)
+
+        y = py0 + 84
+        for line in issues[:3]:
+            draw.rr(cv, px0 + 24, y, px1 - 24, y + 58, 12, fill=theme.WARNING_BG,
+                    outline=theme.WARNING_BORDER, tags="modal")
+            draw.text(cv, px0 + 40, y + 18, str(line)[:100], 8, theme.WARNING,
+                      "normal", "w", "modal", width=px1 - px0 - 80)
+            draw.text(cv, px0 + 40, y + 40, "Поправить можно на странице «Моды».",
+                      7, theme.DIM, "normal", "w", "modal")
+            y += 66
+
+        cancel = CanvasButton(self, px0 + 24, py1 - 56, px0 + 184, py1 - 20, "Закрыть",
+                              command=self._close_modal, kind="ghost", size=9)
+        play = CanvasButton(self, px1 - 234, py1 - 56, px1 - 24, py1 - 20,
+                            "Играть всё равно", command=self._launch_anyway,
+                            kind="primary", size=9)
+        self.modal_buttons.extend([cancel, play])
+
+    def _launch_anyway(self) -> None:
+        """Запускает игру, несмотря на замечания проверки."""
+        pending = getattr(self, "pending_launch", None)
+        self.check_issues = []
+        self.pending_launch = None
+        self._close_modal()
+        if pending:
+            self._launch_skip_check = True
+            self._start_game(*pending)
 
     def _draw_profiles_list(self, px0, px1, py0, py1) -> None:
         cv = self.canvas
@@ -1545,6 +1599,24 @@ class Launcher(tk.Tk):
             draw.text(cv, left, py0 + 320,
                       "Выход удаляет сохранённый вход с этого ПК.", 8, theme.DIM,
                       "normal", "w", "modal")
+            others = [
+                item for item in microsoft_core.accounts(self.cfg)
+                if item.get("profile_id") != stored.get("profile_id")
+            ]
+            y = py0 + 356
+            if others:
+                draw.text(cv, left, y, "Другие аккаунты", 8, theme.MUTED, "bold",
+                          "w", "modal")
+                y += 22
+                for item in others[:3]:
+                    name = str(item.get("profile_name") or "аккаунт")[:22]
+                    switch = CanvasButton(
+                        self, left, y, left + 236, y + 34, f"Войти как {name}",
+                        command=lambda pid=item.get("profile_id"): self._ms_switch(pid),
+                        kind="ghost", size=8,
+                    )
+                    self.modal_buttons.append(switch)
+                    y += 42
             return
 
         if self._ms["code"]:
@@ -1771,6 +1843,17 @@ class Launcher(tk.Tk):
         elif self.page == "home":
             self._show_page("home")
 
+    def _ms_switch(self, profile_id) -> None:
+        """Переключается на другой сохранённый аккаунт Microsoft."""
+        if microsoft_core.switch(self.cfg, str(profile_id or "")):
+            paths.save_config(self.cfg)
+            name = microsoft_core.account(self.cfg).get("profile_name") or "аккаунт"
+            self._push_log(f"Microsoft: {name}")
+        else:
+            self._push_log("Аккаунт не найден")
+        if self.modal == "account":
+            self._draw_modal()
+
     # -------------------------------------------------------- сетевая игра
 
     def _draw_servers(self):
@@ -1980,7 +2063,9 @@ class Launcher(tk.Tk):
         self._draw_titlebar()
         self._draw_sidebar()
         self._show_page(self.page)
-
+        snow = getattr(self, "_snow", None)
+        if snow is not None:
+            snow.rebuild()
     # ------------------------------------------------------------------- моды
 
     def _draw_mods(self):
@@ -1997,7 +2082,6 @@ class Launcher(tk.Tk):
         items = mods_core.list_mods(data_dir, instance_id)
         owners = modpacks_core.pack_owners(data_dir)
         pack_items = [item for item in items if item["name"] in owners]
-        items = [item for item in items if item["name"] not in owners]
         self._mods_signature = mods_core.signature(items)
         enabled_count = sum(1 for item in items if item["enabled"])
         extra = f" · из сборок: {len(pack_items)}" if pack_items else ""
@@ -2017,6 +2101,10 @@ class Launcher(tk.Tk):
         hint = str(mods_core.shared_enabled(data_dir))
         draw.text(cv, CX0 + 18, 147, hint[:80], 8, theme.MUTED,
                   "normal", "w", "page")
+        open_pack = CanvasButton(self, CX1 - 116, 122, CX1 - 16, 152, "Папка сборки",
+                                 command=self._open_instance_folder, kind="ghost", size=8,
+                                 enabled=bool(instance_id))
+        self.page_buttons.append(open_pack)
 
         tools = [
             ("Modrinth", self._open_modrinth_modal, "primary",
@@ -2097,6 +2185,7 @@ class Launcher(tk.Tk):
             enabled = item["enabled"]
             accent = theme.ACCENT if enabled else theme.BORDER_HOVER
             draw.rr(cv, CX0, y, CX1, y + 88, 16, fill=theme.CARD, outline=theme.BORDER, tags="page")
+            draw.soft_shadow(cv, CX0, y, CX1, y + 88, 16, tags="page", spread=2)
             draw.cube(cv, CX0 + 42, y + 44, 30, accent if enabled else theme.CUBE_OFF, tags="page")
             name = item["name"]
             if len(name) > 52:
@@ -2108,6 +2197,9 @@ class Launcher(tk.Tk):
                       8, theme.ACCENT if enabled else theme.MUTED, "normal", "w", "page")
             folder_name = mods_core.ENABLED_DIR if enabled else mods_core.DISABLED_DIR
             draw.text(cv, CX0 + 74, y + 66, f"папка {folder_name}", 7, theme.DIM, "normal", "w", "page")
+            if item["name"] in owners:
+                draw.text(cv, CX0 + 74 + 78, y + 66, "· из сборки", 7, theme.ACCENT,
+                          "normal", "w", "page")
 
             button = CanvasButton(
                 self, CX1 - 184, y + 24, CX1 - 24, y + 64,
@@ -2118,10 +2210,17 @@ class Launcher(tk.Tk):
             self.page_buttons.append(button)
             y += 96
 
-        draw.text(cv, CX0, y + 12, "Отключённые моды переносятся в папку mods-disabled",
-                  8, theme.DIM, "normal", "w", "page")
+        enable_all = CanvasButton(self, CX0, y + 6, CX0 + 108, y + 36, "Включить все",
+                                  command=lambda: self._mods_toggle_all(True),
+                                  kind="ghost", size=8)
+        disable_all = CanvasButton(self, CX0 + 116, y + 6, CX0 + 236, y + 36, "Отключить все",
+                                   command=lambda: self._mods_toggle_all(False),
+                                   kind="ghost", size=8)
+        self.page_buttons.extend([enable_all, disable_all])
+        draw.text(cv, CX0 + 248, y + 20, "Отключённые моды лежат в mods-disabled",
+                  7, theme.DIM, "normal", "w", "page")
         if pages > 1:
-            draw.text(cv, CX1 - 90, y + 12, f"стр. {self.mods_offset + 1} / {pages}", 8,
+            draw.text(cv, CX1 - 90, y + 20, f"стр. {self.mods_offset + 1} / {pages}", 8,
                       theme.MUTED, "normal", "e", "page")
             prev = CanvasButton(self, CX1 - 84, y - 6, CX1 - 54, y + 24, "←",
                                 command=lambda: self._mods_go(-1), kind="ghost", size=9,
@@ -2140,6 +2239,22 @@ class Launcher(tk.Tk):
             self._push_log(f"{'Включён' if enabled else 'Отключён'} мод {name}")
         else:
             self._push_log(f"Не удалось переключить {name}")
+        self.mods_offset = 0
+        self._show_page("mods")
+
+    def _mods_toggle_all(self, enabled):
+        """Включает или отключает сразу все моды сборки."""
+        if not self.installed_id:
+            self._push_log("Сначала выберите сборку.")
+            return
+        data_dir = self._data_dir()
+        changed = 0
+        for item in mods_core.list_mods(data_dir, self.installed_id):
+            if bool(item["enabled"]) == enabled:
+                continue
+            if mods_core.set_enabled(data_dir, item["name"], enabled, self.installed_id):
+                changed += 1
+        self._push_log(f"{'Включено' if enabled else 'Отключено'} модов: {changed}")
         self.mods_offset = 0
         self._show_page("mods")
 
@@ -2478,24 +2593,59 @@ class Launcher(tk.Tk):
         def work() -> None:
             done = 0
             failures = []
-            for item in items:
+            backup = ""
+            if entry is None:
                 try:
-                    modupdates_core.apply(data_dir, instance_id, item,
-                                          log_fn=self._push_log_threadsafe)
-                    done += 1
+                    result = modupdates_core.apply_all(
+                        data_dir, instance_id, items,
+                        log_fn=self._push_log_threadsafe,
+                    )
+                    done = result["done"]
+                    failures = result["failures"]
+                    backup = str(result.get("backup") or "")
                 except Exception as exc:  # noqa: BLE001 - показываем пользователю
-                    failures.append(f"{item.get('title') or item.get('filename')}: {exc}")
+                    failures.append(str(exc))
+            else:
+                for item in items:
+                    try:
+                        modupdates_core.apply(data_dir, instance_id, item,
+                                              log_fn=self._push_log_threadsafe)
+                        done += 1
+                    except Exception as exc:  # noqa: BLE001 - показываем пользователю
+                        failures.append(f"{item.get('title') or item.get('filename')}: {exc}")
             self._mu.update(
                 busy=False,
                 applying="",
                 updates=[],
-                status=f"Обновлено: {done}",
+                status=f"Обновлено: {done}" + (f" · откат: {backup}" if backup else ""),
                 error=failures[0] if failures else "",
                 checked=bool(failures),
+                backup=backup,
             )
             self._post(self._mods_redraw)
 
         threading.Thread(target=work, daemon=True, name="mods-apply").start()
+
+    def _mods_rollback(self) -> None:
+        """Возвращает папку mods из последнего архива перед обновлением."""
+        name = str(self._mu.get("backup") or "")
+        if not name or self._mu["busy"] or not self.installed_id:
+            return
+        data_dir = self._data_dir()
+        instance_id = self.installed_id
+        self._mu.update(busy=True, status="Откатываю моды:", error="")
+        self._draw_modal()
+
+        def work() -> None:
+            try:
+                count = modupdates_core.rollback(data_dir, instance_id, name,
+                                                 log_fn=self._push_log_threadsafe)
+                self._mu.update(busy=False, backup="", status=f"Откат готов: {count} файлов")
+            except Exception as exc:  # noqa: BLE001 - показываем пользователю
+                self._mu.update(busy=False, error=str(exc))
+            self._post(self._mods_redraw)
+
+        threading.Thread(target=work, daemon=True, name="mods-rollback").start()
 
     def _mods_redraw(self) -> None:
         if self.modal == "updates":
@@ -2563,6 +2713,11 @@ class Launcher(tk.Tk):
                                  kind="primary", size=9,
                                  enabled=bool(self._mu["updates"]) and not self._mu["busy"])
         self.modal_buttons.extend([check, apply_all])
+        if self._mu.get("backup"):
+            rollback = CanvasButton(self, px0 + 194, py1 - 56, px0 + 354, py1 - 20,
+                                    "Откатить", command=self._mods_rollback,
+                                    kind="ghost", size=9, enabled=not self._mu["busy"])
+            self.modal_buttons.append(rollback)
 
     # ------------------------------------------------------- ресурспаки и шейдеры
 
@@ -3238,6 +3393,30 @@ class Launcher(tk.Tk):
         except OSError:
             self._push_log("Проводник не открылся")
 
+    def _open_instance_folder(self) -> None:
+        """Открывает папку выбранной сборки в проводнике."""
+        if not self.installed_id:
+            self._push_log("Сначала выберите сборку.")
+            return
+        target = instances_core.path(self._data_dir(), self.installed_id)
+        target.mkdir(parents=True, exist_ok=True)
+        try:
+            os.startfile(str(target))  # noqa: S606 - открытие проводника
+        except OSError:
+            self._push_log("Проводник не открылся")
+
+    def _copy_log(self) -> None:
+        """Кладёт последние строки лога в буфер обмена."""
+        if not self.log_lines:
+            self._push_log("Лог пока пуст")
+            return
+        try:
+            self.clipboard_clear()
+            self.clipboard_append("\n".join(self.log_lines))
+            self._push_log("Лог скопирован в буфер")
+        except Exception as exc:  # noqa: BLE001 - буфер бывает занят
+            self._push_log(f"Не удалось скопировать лог: {exc}")
+
     def _ask_delete(self, vid):
         if self._confirm_delete != vid:
             self._confirm_delete = vid
@@ -3305,7 +3484,9 @@ class Launcher(tk.Tk):
                                 command=self._open_folder, kind="ghost", size=9)
         logs_btn = CanvasButton(self, CX0 + 612, 516, CX0 + 728, 558, "Логи",
                                 command=self._open_logs, kind="ghost", size=9)
-        self.page_buttons.extend([open_btn, logs_btn])
+        copy_btn = CanvasButton(self, CX0 + 736, 516, CX0 + 880, 558, "Копировать лог",
+                                command=self._copy_log, kind="ghost", size=9)
+        self.page_buttons.extend([open_btn, logs_btn, copy_btn])
 
         save = CanvasButton(self, CX0 + 28, 584, CX0 + 208, 630, "Сохранить",
                             command=self._save_settings, kind="primary", size=10)
@@ -3713,43 +3894,55 @@ class Launcher(tk.Tk):
                           "normal", "w", "modal", width=px1 - px0 - 56)
 
         culprit = ""
+        culprit_enabled = False
         if data:
             mod_id = str(data.get("mod") or "").strip().lower()
             if mod_id:
                 try:
-                    for item in mods_core.list_mods(self._data_dir(), self.installed_id):
-                        if item.get("enabled") and mod_id in str(item["name"]).lower():
-                            culprit = str(item["name"])
-                            break
+                    found = mods_core.find(self._data_dir(), mod_id, self.installed_id)
+                    if found:
+                        culprit = str(found["name"])
+                        culprit_enabled = bool(found["enabled"])
                 except OSError:
                     culprit = ""
         self.crash_mod = culprit
+        self.crash_mod_enabled = culprit_enabled
 
         folder = CanvasButton(self, px0 + 28, py1 - 58, px0 + 208, py1 - 20,
                               "Папка логов", command=self._open_crash_folder,
                               kind="ghost", size=9)
         self.modal_buttons.append(folder)
         if culprit:
-            disable = CanvasButton(self, px0 + 220, py1 - 58, px0 + 418, py1 - 20,
-                                   "Отключить мод", command=self._disable_crash_mod,
-                                   kind="primary", size=9)
-            self.modal_buttons.append(disable)
+            action = CanvasButton(
+                self, px0 + 220, py1 - 58, px0 + 418, py1 - 20,
+                "Отключить мод" if culprit_enabled else "Включить мод",
+                command=self._toggle_crash_mod,
+                kind="primary", size=9,
+            )
+            self.modal_buttons.append(action)
         done = CanvasButton(self, px1 - 138, py1 - 58, px1 - 24, py1 - 20, "Закрыть",
                             command=self._close_modal, kind="ghost", size=9)
         self.modal_buttons.extend([done])
 
-    def _disable_crash_mod(self) -> None:
-        """Отключает мод, из-за которого игра упала."""
+    def _toggle_crash_mod(self) -> None:
+        """Включает или отключает мод, из-за которого упала игра."""
         name = str(getattr(self, "crash_mod", "") or "")
         if not name:
             return
-        if mods_core.set_enabled(self._data_dir(), name, False, self.installed_id):
-            self._push_log(f"Мод отключён: {name}")
+        enabled = bool(getattr(self, "crash_mod_enabled", False))
+        if mods_core.set_enabled(self._data_dir(), name, not enabled, self.installed_id):
+            self._push_log(f"Мод {'отключён' if enabled else 'включён'}: {name}")
             self.crash_mod = ""
+            self.crash_mod_enabled = False
             self.crash_data = crash_core.scan(self._data_dir())
             self._show_page(self.page)
         else:
-            self._push_log(f"Не удалось отключить мод {name}")
+            self._push_log(f"Не удалось переключить мод {name}")
+
+    def _disable_crash_mod(self) -> None:
+        """Отключает мод, из-за которого игра упала."""
+        self.crash_mod_enabled = True
+        self._toggle_crash_mod()
 
     def _open_crash_folder(self) -> None:
         folder = crash_core.reports_dir(self._data_dir())
@@ -3944,6 +4137,25 @@ class Launcher(tk.Tk):
         nickname = (self.cfg.get("nickname") or "Steve").strip()[:16] or "Steve"
         data_dir = self._data_dir()
 
+        skip_check = bool(getattr(self, "_launch_skip_check", False))
+        self._launch_skip_check = False
+        try:
+            inst_mods = mods_core.list_mods(data_dir, version_id)
+        except OSError:
+            inst_mods = []
+        if inst_mods and not skip_check:
+            try:
+                issues = diagnostics_core.instance_issues(self.cfg, version_id, inst_mods)
+            except Exception:  # noqa: BLE001 - проверка не должна мешать запуску
+                issues = []
+            if issues:
+                self.check_issues = list(issues)
+                self.pending_launch = (version_id, server_address)
+                self.modal = "launch-check"
+                self._hide_entries()
+                self._draw_modal()
+                return
+
         # запущенная из библиотеки версия становится выбранной
         row = next((entry for entry in loaders.installed_versions(data_dir)
                     if entry["id"] == version_id), None)
@@ -3972,10 +4184,12 @@ class Launcher(tk.Tk):
         ram = int(self.cfg.get("ram_mb", 2048))
         jvm_args = str(self.cfg.get("jvm_args") or "")
 
-        def watch(proc, started):
+        def watch(proc, started, tracker=None):
             code = proc.wait()
             self.launching_id = None
             self.running_id = None
+            if tracker is not None:
+                self._stop_playtime(tracker)
             summary = ""
             if code not in (0, None):
                 report = launch_core.latest_crash_report(game_dir, started)
@@ -4043,10 +4257,13 @@ class Launcher(tk.Tk):
             if code is None:
                 self.launching_id = None
                 self.running_id = version_id
+                tracker = playtime_core.Session(version_id)
+                self._play_started_at = tracker.stamp
                 self._set_stage("Игра запущена")
                 self._push_log_threadsafe("Игра запущена. Хорошей игры!")
                 self._post(self._refresh_launch_state)
-                threading.Thread(target=watch, args=(process, started), daemon=True).start()
+                threading.Thread(target=watch, args=(process, started, tracker),
+                                 daemon=True).start()
                 return
             report = launch_core.latest_crash_report(game_dir, started)
             summary = launch_core.crash_summary(report) if report else ""
@@ -4183,8 +4400,25 @@ class Launcher(tk.Tk):
         except tk.TclError:
             pass
 
+    def _stop_playtime(self, tracker) -> None:
+        """Закрывает сессию игры и сохраняет время в конфиг."""
+        try:
+            seconds = tracker.stop(self.cfg)
+        except OSError as exc:
+            log.warning("время игры не записано: %s", exc)
+            return
+        self._play_started_at = 0.0
+        if seconds:
+            self._push_log_threadsafe(
+                f"Время игры: {playtime_core.human(seconds)} · "
+                f"всего {playtime_core.human(playtime_core.total(self.cfg, tracker.instance_id))}"
+            )
+
     def _on_close(self):
         self.cancel_event.set()
+        snow = getattr(self, "_snow", None)
+        if snow is not None:
+            snow.stop()
         try:
             self.destroy()
         except tk.TclError:

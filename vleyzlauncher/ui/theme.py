@@ -156,7 +156,7 @@ LIGHT = {
 }
 
 PALETTES = {"dark": DARK, "gray": GRAY, "light": LIGHT}
-TITLES = {"dark": "РўС‘РјРЅР°СЏ", "gray": "РЎРµСЂР°СЏ", "light": "РЎРІРµС‚Р»Р°СЏ"}
+TITLES = {"dark": "Тёмная", "gray": "Серая", "light": "Светлая"}
 
 LOADER_ACCENTS = {
     "dark": {"vanilla": "#4ADE80", "fabric": "#E9D5A1", "forge": "#E07B39", "neoforge": "#C084FC"},

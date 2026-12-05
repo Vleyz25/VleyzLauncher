@@ -38,6 +38,7 @@ from vleyzlauncher.core import (  # noqa: E402
     jobs,
     launch,
     logging_setup,
+    microsoft,
     modpacks,
     modlist,
     modmeta,
@@ -50,6 +51,8 @@ from vleyzlauncher.core import (  # noqa: E402
     packs,
     pack_export,
     paths,
+    progress,
+    playtime,
     plugins,
     profiles,
     safepath,
@@ -1986,6 +1989,36 @@ class SharedModsTests(unittest.TestCase):
             self.assertTrue((data / "instances" / instance / "mods").is_dir())
 
 
+class ModToggleTests(unittest.TestCase):
+    def test_enable_after_disable_returns_file(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder)
+            (data / "mods").mkdir(parents=True)
+            (data / "mods-disabled").mkdir(parents=True)
+            (data / "mods" / "luckytowers-0.5.0.jar").write_bytes(b"x")
+
+            self.assertTrue(mods.set_enabled(data, "luckytowers-0.5.0.jar", False, None))
+            found = mods.find(data, "luckytowers", None)
+            self.assertIsNotNone(found)
+            self.assertFalse(found["enabled"])
+
+            self.assertTrue(mods.set_enabled(data, "luckytowers-0.5.0.jar", True, None))
+            found = mods.find(data, "luckytowers", None)
+            self.assertIsNotNone(found)
+            self.assertTrue(found["enabled"])
+            self.assertTrue((data / "mods" / "luckytowers-0.5.0.jar").is_file())
+            self.assertFalse((data / "mods-disabled" / "luckytowers-0.5.0.jar").exists())
+
+    def test_find_ignores_unknown_and_empty(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder)
+            (data / "mods").mkdir(parents=True)
+            (data / "mods" / "benchcheat-1.0.0.jar").write_bytes(b"x")
+            self.assertIsNone(mods.find(data, "нет-такого", None))
+            self.assertIsNone(mods.find(data, "", None))
+            self.assertEqual(mods.find(data, "BENCH", None)["name"], "benchcheat-1.0.0.jar")
+
+
 class PackToggleTests(unittest.TestCase):
     def _pack(self, data: Path, instance: str, files: list[str],
               enabled: bool = True) -> None:
@@ -2303,6 +2336,228 @@ class ModVersionRangeTests(unittest.TestCase):
         ]
         found = modmeta.minecraft_mismatch(records, "1.20.1")
         self.assertEqual([item["id"] for item in found], ["bad"])
+
+
+class PackBackupTests(unittest.TestCase):
+    def _instance(self, data: Path) -> Path:
+        root = data / "instances" / "1.20.1"
+        (root / "mods").mkdir(parents=True, exist_ok=True)
+        (root / "config").mkdir(parents=True, exist_ok=True)
+        (root / "mods" / "a.jar").write_bytes(b"a")
+        (root / "config" / "x.toml").write_text("[x]\n", encoding="utf-8")
+        return root
+
+    def test_pack_backup_and_restore(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder)
+            root = self._instance(data)
+            created = backups.create_pack(data, "1.20.1")
+            self.assertIsNotNone(created)
+            self.assertEqual(created["files"], 2)
+            self.assertEqual(len(backups.list_packs(data, "1.20.1")), 1)
+            self.assertEqual(backups.list_backups(data, "1.20.1"), [])
+
+            (root / "mods" / "a.jar").unlink()
+            (root / "config" / "x.toml").unlink()
+            backups.restore_pack(data, "1.20.1", created["name"])
+            self.assertTrue((root / "mods" / "a.jar").is_file())
+            self.assertTrue((root / "config" / "x.toml").is_file())
+
+    def test_pack_backup_without_parts_returns_none(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder)
+            (data / "instances" / "1.20.1").mkdir(parents=True)
+            self.assertIsNone(backups.create_pack(data, "1.20.1"))
+
+    def test_restore_pack_unknown_raises(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder)
+            self._instance(data)
+            with self.assertRaises(backups.BackupError):
+                backups.restore_pack(data, "1.20.1", "pack-нет.zip")
+
+
+class ModsBackupTests(unittest.TestCase):
+    def _instance(self, data: Path, name: str = "1.20.1") -> Path:
+        folder = data / "instances" / name / "mods"
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder
+
+    def test_backup_then_rollback_restores_files(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder)
+            mods_folder = self._instance(data)
+            (mods_folder / "a.jar").write_bytes(b"a")
+
+            name = modupdates.backup_mods(data, "1.20.1")
+            self.assertTrue(name)
+            self.assertTrue((modupdates.backups_dir(data, "1.20.1") / name).is_file())
+
+            (mods_folder / "a.jar").unlink()
+            (mods_folder / "b.jar").write_bytes(b"b")
+
+            count = modupdates.rollback(data, "1.20.1", name)
+            self.assertTrue((mods_folder / "a.jar").is_file())
+            self.assertGreaterEqual(count, 1)
+
+    def test_backup_without_mods_returns_none(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder)
+            (data / "instances" / "1.20.1").mkdir(parents=True)
+            self.assertIsNone(modupdates.backup_mods(data, "1.20.1"))
+
+    def test_apply_all_saves_backup(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder)
+            self._instance(data)
+            (data / "instances" / "1.20.1" / "mods" / "a.jar").write_bytes(b"a")
+            result = modupdates.apply_all(data, "1.20.1", [])
+            self.assertEqual(result["done"], 0)
+            self.assertEqual(result["failures"], [])
+            self.assertTrue(result["backup"])
+
+    def test_rollback_unknown_backup_raises(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder)
+            self._instance(data)
+            with self.assertRaises(modupdates.ModUpdateError):
+                modupdates.rollback(data, "1.20.1", "нет-такого.zip")
+
+
+class MicrosoftAccountsTests(unittest.TestCase):
+    def _login(self, cfg: dict, name: str) -> None:
+        microsoft.apply(cfg, {
+            "access_token": "access-" + name,
+            "refresh_token": "refresh-" + name,
+            "expires_at": 1,
+            "profile_id": "id-" + name,
+            "profile_name": name,
+            "xuid": "x-" + name,
+        })
+
+    def test_second_login_keeps_first(self) -> None:
+        cfg: dict = {}
+        self._login(cfg, "Vleyz")
+        self._login(cfg, "Steve")
+        names = [item["profile_name"] for item in microsoft.accounts(cfg)]
+        self.assertEqual(names, ["Steve", "Vleyz"])
+        self.assertEqual(microsoft.account(cfg)["profile_name"], "Steve")
+
+    def test_switch_between_accounts(self) -> None:
+        cfg: dict = {}
+        self._login(cfg, "Vleyz")
+        self._login(cfg, "Steve")
+        self.assertTrue(microsoft.switch(cfg, "id-Vleyz"))
+        self.assertEqual(microsoft.account(cfg)["profile_name"], "Vleyz")
+        self.assertEqual(cfg["account_mode"], "microsoft")
+        self.assertTrue(microsoft.connected(cfg))
+
+    def test_forget_removes_account_and_logs_out(self) -> None:
+        cfg: dict = {}
+        self._login(cfg, "Vleyz")
+        self._login(cfg, "Steve")
+        self.assertTrue(microsoft.forget(cfg, "id-Steve"))
+        self.assertEqual([item["profile_name"] for item in microsoft.accounts(cfg)], ["Vleyz"])
+        self.assertEqual(microsoft.account(cfg), {})
+        self.assertFalse(microsoft.connected(cfg))
+
+    def test_switch_unknown_returns_false(self) -> None:
+        cfg: dict = {}
+        self._login(cfg, "Vleyz")
+        self.assertFalse(microsoft.switch(cfg, "нет-такого"))
+
+
+class ProgressScanTests(unittest.TestCase):
+    def _world(self, data: Path, name: str = "Мир") -> Path:
+        world = data / "instances" / "1.20.1" / "saves" / name
+        (world / "stats").mkdir(parents=True, exist_ok=True)
+        (world / "advancements").mkdir(parents=True, exist_ok=True)
+        (world / "stats" / "p1.json").write_text(json.dumps({
+            "stats": {
+                "minecraft:mined": {"minecraft:stone": 5, "minecraft:diamond_ore": 1},
+                "minecraft:crafted": {"minecraft:crafting_table": 1},
+                "minecraft:killed": {"minecraft:zombie": 2},
+                "minecraft:custom": {"minecraft:deaths": 1},
+            }
+        }, ensure_ascii=False), encoding="utf-8")
+        (world / "advancements" / "p1.json").write_text(json.dumps({
+            "minecraft:story/root": {"done": True},
+            "minecraft:story/mine_stone": {"done": False},
+        }, ensure_ascii=False), encoding="utf-8")
+        return world
+
+    def test_scan_collects_totals_and_events(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder)
+            self._world(data)
+            result = progress.scan(data, "1.20.1")
+            self.assertEqual(len(result["worlds"]), 1)
+            self.assertEqual(result["totals"]["minecraft:mined"]["minecraft:stone"], 5)
+            self.assertEqual(result["achievements"], ["minecraft:story/root"])
+            ids = {item["id"] for item in result["events"]}
+            self.assertIn("first_block", ids)
+            self.assertIn("first_craft", ids)
+            self.assertIn("first_kill", ids)
+            self.assertIn("first_death", ids)
+            self.assertIn("first_diamond", ids)
+            self.assertIn("first_advancement", ids)
+            self.assertNotIn("hundred_blocks", ids)
+
+    def test_snapshot_and_diff(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder)
+            world = self._world(data)
+            path = progress.save_snapshot(data, "1.20.1")
+            self.assertIsNotNone(path)
+            self.assertTrue(path.is_file())
+            before = json.loads(path.read_text(encoding="utf-8"))
+            (world / "stats" / "p1.json").write_text(json.dumps({
+                "stats": {"minecraft:mined": {"minecraft:stone": 120}}
+            }), encoding="utf-8")
+            current = progress.scan(data, "1.20.1")
+            new = {item["id"] for item in progress.diff(before, current)}
+            self.assertIn("hundred_blocks", new)
+
+    def test_empty_instance_has_no_snapshot(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder)
+            (data / "instances" / "1.20.1").mkdir(parents=True)
+            self.assertEqual(progress.scan(data, "1.20.1")["worlds"], [])
+            self.assertIsNone(progress.save_snapshot(data, "1.20.1"))
+
+
+class PlaytimeTests(unittest.TestCase):
+    def test_record_adds_sessions(self) -> None:
+        cfg: dict = {}
+        self.assertTrue(playtime.record(cfg, "1.20.1-forge", 1250))
+        self.assertTrue(playtime.record(cfg, "1.20.1-forge", 600))
+        self.assertEqual(playtime.total(cfg, "1.20.1-forge"), 1850)
+        self.assertEqual(playtime.sessions(cfg, "1.20.1-forge"), 2)
+        self.assertTrue(playtime.last_played(cfg, "1.20.1-forge"))
+
+    def test_short_session_ignored(self) -> None:
+        cfg: dict = {}
+        self.assertFalse(playtime.record(cfg, "1.20.1", 5))
+        self.assertEqual(playtime.total(cfg, "1.20.1"), 0)
+
+    def test_human_format(self) -> None:
+        self.assertEqual(playtime.human(90), "1 мин")
+        self.assertEqual(playtime.human(3600), "1 ч")
+        self.assertEqual(playtime.human(7200), "2 ч")
+        self.assertEqual(playtime.human(7800), "2 ч 10 мин")
+        self.assertEqual(playtime.human(10), "меньше минуты")
+
+    def test_grand_total_sums_builds(self) -> None:
+        cfg: dict = {}
+        playtime.record(cfg, "a", 100)
+        playtime.record(cfg, "b", 200)
+        self.assertEqual(playtime.grand_total(cfg), 300)
+
+    def test_snapshot_unknown_builds(self) -> None:
+        cfg: dict = {}
+        self.assertEqual(playtime.total(cfg, "нет"), 0)
+        self.assertEqual(playtime.sessions(cfg, "нет"), 0)
+        self.assertEqual(playtime.last_played(cfg, "нет"), "")
 
 
 if __name__ == "__main__":

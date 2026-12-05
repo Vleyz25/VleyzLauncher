@@ -68,6 +68,41 @@
     clip-path:polygon(50% 0,100% 26%,100% 74%,50% 100%,0 74%,0 26%)}
   @keyframes float{0%,100%{transform:translateY(0) rotate(8deg)}50%{transform:translateY(-26px) rotate(-6deg)}}
 
+  /* ---------- зимний декор (тема остаётся тёмной) ---------- */
+  .winter-sky{position:fixed;inset:0;z-index:-3;pointer-events:none;background:
+    radial-gradient(900px 520px at 20% -8%, rgba(120,180,255,.16) 0%, transparent 62%),
+    radial-gradient(800px 460px at 85% 4%, rgba(150,205,255,.12) 0%, transparent 60%),
+    linear-gradient(180deg, rgba(24,40,66,.55) 0%, transparent 42%);}
+  .snowscape{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+  .flake{position:absolute;top:-14px;border-radius:50%;background:#fff;
+    box-shadow:0 0 8px rgba(210,232,255,.75);animation:fall linear infinite;will-change:transform}
+  .flake.big{box-shadow:0 0 14px rgba(220,240,255,.95)}
+  @keyframes fall{
+    0%{transform:translate3d(0,-12px,0)}
+    20%{transform:translate3d(18px,20vh,0)}
+    40%{transform:translate3d(-14px,42vh,0)}
+    60%{transform:translate3d(20px,63vh,0)}
+    80%{transform:translate3d(-8px,84vh,0)}
+    100%{transform:translate3d(6px,106vh,0)}
+  }
+  .snowdrift{position:fixed;left:0;right:0;bottom:0;height:78px;z-index:0;pointer-events:none;
+    background:radial-gradient(60px 34px at 8% 100%,#eef6ff 0 60%,transparent 61%),
+      radial-gradient(80px 42px at 22% 100%,#eef6ff 0 60%,transparent 61%),
+      radial-gradient(70px 38px at 38% 100%,#eef6ff 0 60%,transparent 61%),
+      radial-gradient(90px 46px at 55% 100%,#eef6ff 0 60%,transparent 61%),
+      radial-gradient(66px 36px at 72% 100%,#eef6ff 0 60%,transparent 61%),
+      radial-gradient(84px 44px at 90% 100%,#eef6ff 0 60%,transparent 61%),
+      linear-gradient(180deg,transparent 45%,rgba(238,246,255,.92) 100%);
+    opacity:.55}
+  .garland{position:absolute;left:0;right:0;top:0;height:16px;z-index:40;pointer-events:none}
+  .garland svg{width:100%;height:16px;display:block;overflow:visible}
+  .bulb{animation:bulbGlow 2.4s ease-in-out infinite}
+  @keyframes bulbGlow{0%,100%{opacity:.6}50%{opacity:1}}
+  @media(prefers-reduced-motion:reduce){
+    .bulb{animation:none}
+    .flake{display:none}
+  }
+
   .wrap{max-width:1080px;margin:0 auto;padding:0 22px}
 
   /* ---------- шапка ---------- */
@@ -122,7 +157,8 @@
   .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
   @media(max-width:860px){.grid{grid-template-columns:repeat(2,1fr)}}
   @media(max-width:560px){.grid{grid-template-columns:1fr}}
-  .card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:12px;padding:26px 24px;transition:transform .2s,border-color .2s,box-shadow .2s}
+  .card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:12px;padding:26px 24px;transition:transform .2s,border-color .2s,box-shadow .2s;position:relative;overflow:hidden}
+  .card::before{content:"";position:absolute;left:0;right:0;top:0;height:44px;pointer-events:none;background:linear-gradient(180deg,rgba(190,222,255,.10),transparent)}
   .card:hover{transform:translateY(-5px);border-color:#3b7a2b;box-shadow:0 14px 40px rgba(0,0,0,.45)}
   .card .ico{width:52px;height:52px;display:flex;align-items:center;justify-content:center;font-size:26px;margin-bottom:16px;
     background:rgba(85,193,59,.12);border:1px solid rgba(85,193,59,.35);border-radius:10px}
@@ -188,10 +224,42 @@
   .reveal{opacity:0;transform:translateY(26px);transition:opacity .6s ease,transform .6s ease}
   .reveal.on{opacity:1;transform:none}
   @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
+
+  /* ---------- зимние эффекты: иней, снежный край, свечение ---------- */
+  .frost{position:fixed;inset:0;z-index:38;pointer-events:none;
+    background:
+      radial-gradient(420px 300px at 0% 0%, rgba(200,229,255,.30), transparent 70%),
+      radial-gradient(420px 300px at 100% 0%, rgba(200,229,255,.24), transparent 70%),
+      radial-gradient(300px 220px at 0% 100%, rgba(190,220,255,.22), transparent 70%),
+      radial-gradient(300px 220px at 100% 100%, rgba(190,220,255,.22), transparent 70%);
+    mix-blend-mode:screen;opacity:.75}
+  .snowbank{position:fixed;left:0;right:0;bottom:0;height:66px;z-index:38;pointer-events:none;opacity:.5;
+    background:
+      radial-gradient(58px 34px at 4% 100%,#eaf3ff 0 62%,transparent 63%),
+      radial-gradient(72px 40px at 12% 100%,#eaf3ff 0 62%,transparent 63%),
+      radial-gradient(64px 36px at 21% 100%,#eaf3ff 0 62%,transparent 63%),
+      radial-gradient(88px 44px at 33% 100%,#eaf3ff 0 62%,transparent 63%),
+      radial-gradient(60px 34px at 44% 100%,#eaf3ff 0 62%,transparent 63%),
+      radial-gradient(82px 42px at 56% 100%,#eaf3ff 0 62%,transparent 63%),
+      radial-gradient(66px 36px at 67% 100%,#eaf3ff 0 62%,transparent 63%),
+      radial-gradient(90px 46px at 79% 100%,#eaf3ff 0 62%,transparent 63%),
+      radial-gradient(62px 34px at 90% 100%,#eaf3ff 0 62%,transparent 63%),
+      radial-gradient(76px 40px at 98% 100%,#eaf3ff 0 62%,transparent 63%),
+      linear-gradient(180deg,transparent 40%,rgba(234,243,255,.85) 100%)}
+  .sheen{position:fixed;inset:0;z-index:37;pointer-events:none;opacity:.35;
+    background:radial-gradient(1000px 520px at 50% -10%, rgba(160,205,255,.18), transparent 65%)}
+  .flake::after{content:"";position:absolute;inset:0;border-radius:50%;
+    box-shadow:0 0 10px rgba(220,240,255,.9)}
+  @media(prefers-reduced-motion:reduce){.frost,.snowbank,.sheen{opacity:.4}}
 </style>
 </head>
 <body>
 <div class="sky"></div>
+<div class="winter-sky"></div>
+<div class="snowscape" id="snowscape"></div>
+<div class="frost"></div>
+<div class="snowbank"></div>
+<div class="sheen"></div>
 <div class="stars" id="stars"></div>
 <div class="cube" style="width:70px;height:70px;left:6%;top:16%"></div>
 <div class="cube" style="width:44px;height:44px;left:14%;top:64%;animation-delay:-3s"></div>
@@ -200,6 +268,7 @@
 <div class="cube" style="width:30px;height:30px;left:46%;top:86%;animation-delay:-6s"></div>
 
 <header>
+  <div class="garland" id="garland"></div>
   <nav class="nav">
     <a class="brand" href="#">
       <img src="vleyz-icon.png" alt="Vleyz">
@@ -219,7 +288,7 @@
 
 <section class="hero">
   <img class="logo" src="vleyz-icon.png" alt="Логотип Vleyz Launcher">
-  <div class="ver"><i></i> Версия <b id="ver">2.0.5</b> · обновление с GitHub</div>
+  <div class="ver"><i></i> Версия <b id="ver">2.1.0</b> · обновление с GitHub</div>
   <h1>VLEYZ <span>LAUNCHER</span></h1>
   <p class="sub">Один установщик — и <b>весь Minecraft</b> у тебя на ПК: любые официальные версии
   Mojang плюс <b>Fabric, Forge и NeoForge</b>. Моды из <b>Modrinth</b> ставятся в пару кликов,
@@ -276,7 +345,7 @@
 <section id="news" style="padding-top:20px">
   <div class="wrap">
     <h2 class="sec-title reveal">Что нового</h2>
-    <p class="sec-sub reveal">Последний релиз: <b id="news-ver">2.0.5</b><span id="news-date"></span></p>
+    <p class="sec-sub reveal">Последний релиз: <b id="news-ver">2.1.0</b><span id="news-date"></span></p>
     <div class="panel reveal">
       <div id="news-body" style="white-space:pre-wrap;line-height:1.65;color:var(--muted)">Список изменений подтягивается из GitHub.</div>
     </div>
@@ -404,8 +473,7 @@
 </section>
 
 <footer>
-  <div class="made">Сделал <span>vleyz</span></div>
-  <p style="margin-bottom:10px">
+  <div class="made">Сделал <span>vleyz</span></div>  <p style="margin-bottom:10px">
     <a href="https://github.com/Vleyz25/VleyzLauncher">GitHub</a> ·
     <a href="https://github.com/Vleyz25/VleyzLauncher/releases">Релизы</a> ·
     <a href="https://github.com/Vleyz25/VleyzLauncher/issues">Ошибки и идеи</a> ·
@@ -416,6 +484,66 @@
 </footer>
 
 <script>
+  // новогодняя гирлянда в шапке
+  (function(){
+    var host=document.getElementById('garland');
+    if(!host) return;
+    var colors=['#ff4d4d','#ffc44d','#4dff8b','#4da6ff','#c77dff','#ff7ad9'];
+    var ns='http://www.w3.org/2000/svg';
+    var svg=document.createElementNS(ns,'svg');
+    svg.setAttribute('viewBox','0 0 1000 34');
+    svg.setAttribute('preserveAspectRatio','none');
+    var wire=document.createElementNS(ns,'path');
+    wire.setAttribute('d','M0 4 Q250 30 500 4 T1000 4');
+    wire.setAttribute('fill','none');
+    wire.setAttribute('stroke','#2a3850');
+    wire.setAttribute('stroke-width','1.6');
+    svg.appendChild(wire);
+    var count=38;
+    for(var i=0;i<count;i++){
+      var t=i/(count-1);
+      // точка на той же кривой, что и провод
+      var x=1000*t;
+      var y=4+26*Math.sin(Math.PI*t);
+      var g=document.createElementNS(ns,'circle');
+      g.setAttribute('cx',x); g.setAttribute('cy',y+6); g.setAttribute('r','7');
+      g.setAttribute('fill',colors[i%colors.length]);
+      g.setAttribute('opacity','0.18');
+      svg.appendChild(g);
+      var b=document.createElementNS(ns,'circle');
+      b.setAttribute('cx',x); b.setAttribute('cy',y+6); b.setAttribute('r','3.4');
+      b.setAttribute('fill',colors[i%colors.length]);
+      b.setAttribute('class','bulb');
+      b.style.animationDelay=(-(i*0.17)).toFixed(2)+'s';
+      svg.appendChild(b);
+    }
+    host.appendChild(svg);
+  })();
+
+  // снег
+  (function(){
+    var host=document.getElementById('snowscape');
+    if(!host) return;
+    var reduced=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(reduced) return;
+    var width=window.innerWidth;
+    var count=width<640?46:96;
+    var frag=document.createDocumentFragment();
+    for(var i=0;i<count;i++){
+      var d=document.createElement('div');
+      var big = i < count*0.18;
+      d.className = big ? 'flake big' : 'flake';
+      var size = big ? (5+Math.random()*5) : (2+Math.random()*3.5);
+      d.style.width=size+'px'; d.style.height=size+'px';
+      d.style.left=(Math.random()*100)+'%';
+      d.style.opacity=(0.35+Math.random()*0.55).toFixed(2);
+      d.style.animationDuration=(7+Math.random()*9).toFixed(1)+'s';
+      d.style.animationDelay=(-Math.random()*14).toFixed(1)+'s';
+      frag.appendChild(d);
+    }
+    host.appendChild(frag);
+  })();
+
   // звёзды на фоне
   (function(){
     var s=document.getElementById('stars'),f=document.createDocumentFragment();

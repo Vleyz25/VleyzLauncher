@@ -26,8 +26,15 @@ class CanvasButton:
         self.cv = app.canvas
         self.bg = self._bg()
         self.radius = min(12, (y1 - y0) / 2)
+        self.shadow_id = draw.rr(self.cv, x0, y0 + 2, x1, y1 + 2, self.radius,
+                                 fill=draw.mix(theme.PANEL, "#000000", 0.35),
+                                 outline="", tags=self.tag)
         self.bg_id = draw.rr(self.cv, x0, y0, x1, y1, self.radius, fill=self.bg,
                              outline=self._outline(), width=1, tags=self.tag)
+        if self.kind == "primary" and enabled:
+            draw.rr(self.cv, x0 + 1, y0 + 1, x1 - 1, (y0 + y1) / 2, self.radius,
+                    fill=draw.mix(theme.ACCENT, "#FFFFFF", 0.12), outline="",
+                    tags=self.tag)
         self.label_id = self.cv.create_text(
             (x0 + x1) / 2, (y0 + y1) / 2, text=i18n.tr(label), tags=self.tag, anchor="center",
             font=(theme.FONT_SEMI, size), fill=self._fg(),
