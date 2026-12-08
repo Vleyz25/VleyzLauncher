@@ -744,7 +744,8 @@
         try{ nd.textContent=' · '+new Date(d.published_at).toLocaleDateString('ru-RU'); }catch(e){}
       }
       var nb=document.getElementById('news-body');
-      if(nb && d.body) nb.textContent=String(d.body).trim();
+      if(nb && d.body) nb.textContent=String(d.body)
+        .replace(/^#{1,6}\s*/gm,'').replace(/\*\*/g,'').trim();
     }).catch(function(){});
 
 
