@@ -212,6 +212,7 @@ class Launcher(tk.Tk):
         self.canvas.bind_all("<MouseWheel>", self._on_wheel)
         self._load_releases()
         self.after(1200, self._check_updates)
+        self.after(700, self._show_close_notice)
         if self.game:
             self._resolve_choices()
             self._detect_java()
@@ -369,6 +370,7 @@ class Launcher(tk.Tk):
             i18n.tr("Обновление"),
             i18n.tr(
                 f"Вышла версия {version}.\nСейчас у вас {APP_VERSION}.\n\n"
+                "Это финальная версия: проект закрыт, обновлений больше не будет.\n\n"
                 "Скачать и установить сейчас? Лаунчер закроется и запустится снова."
             ),
         ):
@@ -377,6 +379,25 @@ class Launcher(tk.Tk):
             webbrowser.open(updates_core.download_url(info))
             return
         self._download_update(info)
+
+    def _show_close_notice(self) -> None:
+        """Одноразовое сообщение: проект закрыт, версия финальная."""
+        if self.cfg.get("close_notice"):
+            return
+        self.cfg["close_notice"] = True
+        try:
+            paths.save_config(self.cfg)
+        except OSError as exc:
+            log.info("не удалось сохранить отметку о закрытии: %s", exc)
+        messagebox.showinfo(
+            i18n.tr("Проект закрыт"),
+            i18n.tr(
+                "Vleyz Launcher больше не развивается.\n"
+                "5.0.0 — финальная версия.\n\n"
+                "Скачивать версии игры, ставить моды и запускать Minecraft можно\n"
+                "как раньше, но новых обновлений и исправлений не будет."
+            ),
+        )
 
     def _open_privacy(self) -> None:
         """Открывает политику конфиденциальности на сайте проекта."""
