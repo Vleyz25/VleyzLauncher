@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import logging
 import os
@@ -212,6 +212,7 @@ class Launcher(tk.Tk):
         self.canvas.bind_all("<MouseWheel>", self._on_wheel)
         self._load_releases()
         self.after(1200, self._check_updates)
+        self.after(30 * 60 * 1000, self._repeat_update_check)
         self.after(700, self._show_close_notice)
         if self.game:
             self._resolve_choices()
@@ -338,6 +339,12 @@ class Launcher(tk.Tk):
 
         threading.Thread(target=work, daemon=True, name="update-check").start()
 
+    def _repeat_update_check(self) -> None:
+        """Повторная проверка: если при запуске обновление не всплыло, попробуем ещё."""
+        if not self.update_info:
+            self._check_updates()
+        self.after(30 * 60 * 1000, self._repeat_update_check)
+
     def _update_ready(self, info: dict | None, manual: bool) -> None:
         self._update_busy = False
         self.update_checked = True
@@ -352,7 +359,8 @@ class Launcher(tk.Tk):
                         "Нажмите кнопку «Обновление» в левом меню, чтобы скачать установщик."
                     ),
                 )
-            elif not self._update_prompted:
+                return
+            if not self._update_prompted:
                 self._update_prompted = True
                 self.after(300, self._prompt_update)
             return
@@ -392,8 +400,8 @@ class Launcher(tk.Tk):
         messagebox.showinfo(
             i18n.tr("Проект закрыт"),
             i18n.tr(
-                "Vleyz Launcher больше не развивается.\n"
-                "5.0.0 — финальная версия.\n\n"
+                f"Vleyz Launcher больше не развивается.\n"
+                f"{APP_VERSION} — финальная версия.\n\n"
                 "Скачивать версии игры, ставить моды и запускать Minecraft можно\n"
                 "как раньше, но новых обновлений и исправлений не будет."
             ),

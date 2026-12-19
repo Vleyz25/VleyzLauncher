@@ -1,4 +1,4 @@
 __all__ = ["core", "ui"]
 APP_NAME = "Vleyz Launcher"
-APP_VERSION = "5.0.0"
+APP_VERSION = "5.0.1"
 AUTHOR = "Сделал vleyz"

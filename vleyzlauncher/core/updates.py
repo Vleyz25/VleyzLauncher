@@ -32,13 +32,27 @@ def is_newer(latest: str, current: str = APP_VERSION) -> bool:
     return left > right
 
 
-def check(current: str = APP_VERSION) -> dict | None:
-    """Вернуть описание нового релиза или None, если обновляться не нужно."""
+_TAG_RE = re.compile(r"/releases/tag/([^/?#\s]+)")
+
+
+def _latest_tag_from_web() -> str:
+    """Узнать тег последнего релиза через страницу releases/latest без API.
+
+    GitHub API без токена ограничен 60 запросами в час на IP; при общей
+    сети запросы с разных машин делят один лимит, и обновление не приходит.
+    Страница редиректит на тег релиза и не имеет такого лимита.
+    """
     try:
-        data = net.fetch_json(API_URL, timeout=8, retries=1)
+        final = net.fetch_final_url(PAGE_URL, timeout=8, retries=1)
     except net.DownloadError as exc:
-        log.info("проверка обновлений не удалась: %s", exc)
-        return None
+        log.info("страница релиза недоступна: %s", exc)
+        return ""
+    found = _TAG_RE.search(final)
+    return found.group(1) if found else ""
+
+
+def _from_api(current: str) -> dict | None:
+    data = net.fetch_json(API_URL, timeout=8, retries=1)
     if not isinstance(data, dict) or data.get("draft") or data.get("prerelease"):
         return None
     tag = str(data.get("tag_name") or "").strip()
@@ -66,6 +80,41 @@ def check(current: str = APP_VERSION) -> dict | None:
         "notes": str(data.get("body") or "").strip()[:700],
         "published_at": str(data.get("published_at") or ""),
     }
+
+
+def _from_web(current: str) -> dict | None:
+    tag = _latest_tag_from_web()
+    if not tag or not is_newer(tag, current):
+        return None
+    version = tag.lstrip("vV") or tag
+    return {
+        "version": version,
+        "tag": tag,
+        "url": f"https://github.com/{REPO}/releases/tag/{tag}",
+        "setup_url": f"https://github.com/{REPO}/releases/latest/download/VleyzLauncher-Setup.exe",
+        "setup_size": 0,
+        "digest": "",
+        "notes": "",
+        "published_at": "",
+    }
+
+
+def check(current: str = APP_VERSION) -> dict | None:
+    """Вернуть описание нового релиза или None, если обновляться не нужно.
+
+    Сначала GitHub API: он отдаёт размер, SHA256 и заметки релиза.
+    Если API ответил ошибкой (обычно лимит 60 запросов в час на общий IP),
+    проверяем через страницу releases/latest, у которой лимита нет.
+    """
+    try:
+        return _from_api(current)
+    except net.DownloadError as exc:
+        log.info("API обновлений не ответил: %s", exc)
+    try:
+        return _from_web(current)
+    except net.DownloadError as exc:
+        log.info("проверка обновлений не удалась: %s", exc)
+        return None
 
 
 def download_url(info: dict) -> str:

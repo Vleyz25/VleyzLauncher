@@ -145,6 +145,22 @@ def fetch_text(url: str, timeout: int = 30, retries: int = 4) -> str:
     raise DownloadError(f"Не удалось получить {url}: {last}")
 
 
+def fetch_final_url(url: str, timeout: int = 30, retries: int = 4) -> str:
+    """Итоговый адрес после редиректов, тело ответа не скачивается."""
+    last: Exception | None = None
+    for attempt in range(retries):
+        try:
+            with _open(_request(url), timeout) as resp:
+                return str(resp.geturl())
+        except Exception as exc:  # noqa: BLE001
+            last = exc
+            if not _retryable(exc):
+                break
+            if attempt < retries - 1:
+                time.sleep(_retry_delay(attempt, exc))
+    raise DownloadError(f"Не удалось получить {url}: {last}")
+
+
 def sha1_file(path: Path) -> str:
     digest = hashlib.sha1()
     with open(path, "rb") as handle:

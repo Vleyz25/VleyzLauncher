@@ -186,8 +186,20 @@ class UpdateTests(unittest.TestCase):
         self.assertTrue(info["setup_url"].endswith("Setup.exe"))
 
     def test_network_error_is_quiet(self) -> None:
-        with mock.patch.object(updates.net, "fetch_json", side_effect=updates.net.DownloadError("нет сети")):
+        with mock.patch.object(updates.net, "fetch_json", side_effect=updates.net.DownloadError("нет сети")), \
+                mock.patch.object(updates.net, "fetch_final_url", side_effect=updates.net.DownloadError("нет сети")):
             self.assertIsNone(updates.check("1.6.0"))
+
+    def test_api_error_falls_back_to_release_page(self) -> None:
+        with mock.patch.object(updates.net, "fetch_json", side_effect=updates.net.DownloadError("403 rate limit")), \
+                mock.patch.object(
+                    updates.net, "fetch_final_url",
+                    return_value="https://github.com/Vleyz25/VleyzLauncher/releases/tag/v9.0",
+                ):
+            info = updates.check("1.6.0")
+        self.assertIsNotNone(info)
+        self.assertEqual(info["version"], "9.0")
+        self.assertTrue(info["setup_url"].endswith("VleyzLauncher-Setup.exe"))
 
     def test_install_command_is_silent_and_targeted(self) -> None:
         command = updates.install_command(Path("C:/Temp/Setup.exe"), Path("C:/Apps/Vleyz"))
