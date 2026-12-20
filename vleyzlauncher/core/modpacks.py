@@ -22,6 +22,7 @@ INDEX_NAME = "modrinth.index.json"
 META_NAME = ".vleyz-modpack.json"
 CF_MANIFEST = "manifest.json"
 MAX_FILES = 4000
+MODRINTH_CDN_HOSTS = ("cdn.modrinth.com", "cdn-raw.modrinth.com")
 
 
 class ModpackError(Exception):
@@ -72,6 +73,7 @@ def inspect(path: Path) -> dict:
             deps = index.get("dependencies") or {}
             loader, loader_version = _loader_from_deps(deps)
             files = []
+            warnings: list[str] = []
             for item in index.get("files") or []:
                 if not isinstance(item, dict):
                     continue
@@ -85,12 +87,24 @@ def inspect(path: Path) -> dict:
                 if not downloads:
                     continue
                 hashes = item.get("hashes") or {}
+                sha1 = str(hashes.get("sha1") or "").strip().lower() or None
+                sha512 = str(hashes.get("sha512") or "").strip().lower() or None
+                size = int(item.get("fileSize") or 0) or None
+                if not (sha1 or sha512) or not size:
+                    warnings.append(f"Файл {target} пропущен: нет хэша или размера")
+                    continue
+                try:
+                    url = net.validate_url(downloads[0], MODRINTH_CDN_HOSTS)
+                except net.UnsafeUrlError as exc:
+                    warnings.append(f"Файл {target} пропущен: {exc}")
+                    continue
                 files.append(
                     {
                         "path": target,
-                        "url": downloads[0],
-                        "sha1": str(hashes.get("sha1") or "") or None,
-                        "size": int(item.get("fileSize") or 0) or None,
+                        "url": url,
+                        "sha1": sha1,
+                        "sha512": sha512,
+                        "size": size,
                     }
                 )
             return {
@@ -103,7 +117,7 @@ def inspect(path: Path) -> dict:
                 "summary": str(index.get("summary") or ""),
                 "files": files[:MAX_FILES],
                 "overrides": [n for n in names if n.startswith(("overrides/", "client-overrides/"))],
-                "warnings": [],
+                "warnings": warnings,
             }
 
         if CF_MANIFEST in names:
@@ -195,7 +209,7 @@ def install(
         if cancel is not None and cancel.is_set():
             raise net.DownloadCancelled()
         destination = target / item["path"]
-        if net.file_is_valid(destination, item.get("sha1"), item.get("size")):
+        if net.file_is_valid(destination, item.get("sha1"), item.get("size"), item.get("sha512")):
             skipped += 1
             log_fn(f"[{index}/{total}] уже на месте: {PurePosixPath(item['path']).name}")
         else:
@@ -206,6 +220,8 @@ def install(
                 item.get("sha1"),
                 item.get("size"),
                 cancel=cancel,
+                sha512=item.get("sha512"),
+                allowed_hosts=MODRINTH_CDN_HOSTS,
             )
             installed += 1
         if on_progress is not None:

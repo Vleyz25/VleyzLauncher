@@ -176,14 +176,17 @@ class UpdateTests(unittest.TestCase):
             "tag_name": "v9.0",
             "html_url": "https://github.com/Vleyz25/VleyzLauncher/releases/tag/v9.0",
             "assets": [
-                {"name": "VleyzLauncher.exe", "browser_download_url": "https://example/VleyzLauncher.exe"},
-                {"name": "VleyzLauncher-Setup.exe", "browser_download_url": "https://example/Setup.exe"},
+                {"name": "VleyzLauncher.exe",
+                 "browser_download_url": "https://github.com/Vleyz25/VleyzLauncher/releases/download/v9.0/VleyzLauncher.exe"},
+                {"name": "VleyzLauncher-Setup.exe",
+                 "browser_download_url": "https://github.com/Vleyz25/VleyzLauncher/releases/download/v9.0/VleyzLauncher-Setup.exe",
+                 "digest": "sha256:" + "a" * 64, "size": 100},
             ],
         }
         with mock.patch.object(updates.net, "fetch_json", return_value=payload):
             info = updates.check("1.6.0")
         self.assertIsNotNone(info)
-        self.assertTrue(info["setup_url"].endswith("Setup.exe"))
+        self.assertTrue(info["setup_url"].endswith("VleyzLauncher-Setup.exe"))
 
     def test_network_error_is_quiet(self) -> None:
         with mock.patch.object(updates.net, "fetch_json", side_effect=updates.net.DownloadError("нет сети")), \
@@ -226,7 +229,8 @@ class DownloadTests(unittest.TestCase):
         RangeHandler.support_range = True
         url = self.serve(RangeHandler)
 
-        with tempfile.TemporaryDirectory() as folder:
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(net, "validate_url", side_effect=lambda url, allowed_hosts=None: url):
             dest = Path(folder) / "file.bin"
             dest.with_name("file.bin.part").write_bytes(payload[:40000])
             calls: list[int] = []
@@ -246,7 +250,8 @@ class DownloadTests(unittest.TestCase):
         PlainHandler.ranges = []
         url = self.serve(PlainHandler)
 
-        with tempfile.TemporaryDirectory() as folder:
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(net, "validate_url", side_effect=lambda url, allowed_hosts=None: url):
             dest = Path(folder) / "file.bin"
             dest.with_name("file.bin.part").write_bytes(payload[:30000])
             calls: list[int] = []
@@ -270,13 +275,15 @@ class GigaChatTlsTests(unittest.TestCase):
 
 class SocialTests(unittest.TestCase):
     def test_privileges_stub_allows_multiplayer(self) -> None:
-        payload = net.fetch_json(social.ensure_server() + "/privileges")
+        with mock.patch.object(net, "validate_url", side_effect=lambda url, allowed_hosts=None: url):
+            payload = net.fetch_json(social.ensure_server() + "/privileges")
         self.assertTrue(payload["privileges"]["multiplayerServer"]["enabled"])
         self.assertTrue(payload["privileges"]["onlineChat"]["enabled"])
         self.assertTrue(payload["privileges"]["multiplayerRealms"]["enabled"])
 
     def test_blocklist_is_empty(self) -> None:
-        payload = net.fetch_json(social.ensure_server() + "/privacy/blocklist")
+        with mock.patch.object(net, "validate_url", side_effect=lambda url, allowed_hosts=None: url):
+            payload = net.fetch_json(social.ensure_server() + "/privacy/blocklist")
         self.assertEqual(payload["blockedProfiles"], [])
 
     def test_jvm_args_override_services_only(self) -> None:
@@ -552,8 +559,8 @@ class ModpackTests(unittest.TestCase):
             "dependencies": {"minecraft": "1.20.1", "forge": "47.1.0"},
             "files": [
                 {"path": "mods/a.jar", "hashes": {"sha1": "aa"}, "fileSize": 5,
-                 "downloads": ["https://example.invalid/a.jar"]},
-                {"path": "mods/b.jar", "downloads": ["https://example.invalid/b.jar"],
+                 "downloads": ["https://cdn.modrinth.com/a.jar"]},
+                {"path": "mods/b.jar", "downloads": ["https://cdn.modrinth.com/b.jar"],
                  "env": {"client": "unsupported"}},
             ],
         }
@@ -1604,14 +1611,14 @@ class NetRetryTests(unittest.TestCase):
     def test_fetch_json_retries_then_succeeds(self) -> None:
         calls = {"count": 0}
 
-        def fake_urlopen(request, timeout=0, **kwargs):
+        def fake_open(request, timeout=0, allowed_hosts=None):
             calls["count"] += 1
             if calls["count"] == 1:
                 raise urllib.error.URLError("boom")
             return FakeResponse(b'{"ok": 1}')
 
-        with mock.patch.object(net.urllib.request, "urlopen",
-                               side_effect=fake_urlopen), \
+        with mock.patch.object(net, "_open",
+                               side_effect=fake_open), \
              mock.patch.object(net.time, "sleep"):
             data = net.fetch_json("https://example/api", retries=3)
         self.assertEqual(data, {"ok": 1})
@@ -1619,7 +1626,7 @@ class NetRetryTests(unittest.TestCase):
 
     def test_not_found_is_not_retried(self) -> None:
         error = urllib.error.HTTPError("u", 404, "nf", {}, None)
-        with mock.patch.object(net.urllib.request, "urlopen",
+        with mock.patch.object(net, "_open",
                                side_effect=error) as opener, \
              mock.patch.object(net.time, "sleep"):
             with self.assertRaises(net.DownloadError):
@@ -2570,6 +2577,140 @@ class PlaytimeTests(unittest.TestCase):
         self.assertEqual(playtime.total(cfg, "нет"), 0)
         self.assertEqual(playtime.sessions(cfg, "нет"), 0)
         self.assertEqual(playtime.last_played(cfg, "нет"), "")
+
+
+class SecurityUrlTests(unittest.TestCase):
+    def test_validate_url_rejects_bad_schemes(self) -> None:
+        for bad in (
+            "file:///C:/Windows/win.ini",
+            "ftp://example.com/a",
+            "http://example.com/a",
+            "data:text/plain,hi",
+            "https://user:pass@example.com/a",
+            "https:///nohost",
+            "",
+        ):
+            with self.assertRaises(net.UnsafeUrlError):
+                net.validate_url(bad)
+
+    def test_validate_url_allows_https_and_hosts(self) -> None:
+        url = "https://cdn.modrinth.com/data/a.jar"
+        self.assertEqual(net.validate_url(url), url)
+        self.assertEqual(net.validate_url(url, ("cdn.modrinth.com",)), url)
+        self.assertEqual(
+            net.validate_url("https://sub.cdn.modrinth.com/a.jar", ("cdn.modrinth.com",)),
+            "https://sub.cdn.modrinth.com/a.jar",
+        )
+        with self.assertRaises(net.UnsafeUrlError):
+            net.validate_url("https://evil.example/a.jar", ("cdn.modrinth.com",))
+        with self.assertRaises(net.UnsafeUrlError):
+            net.validate_url("https://cdn.modrinth.com.evil.example/a.jar", ("cdn.modrinth.com",))
+        with self.assertRaises(net.UnsafeUrlError):
+            net.validate_url("http://cdn.modrinth.com/a.jar", ("cdn.modrinth.com",))
+
+    def test_redirect_handler_checks_every_hop(self) -> None:
+        handler = net._SafeRedirectHandler(allowed_hosts=("github.com",))
+        request = net.urllib.request.Request("https://github.com/start")
+        with self.assertRaises(net.UnsafeUrlError):
+            handler.redirect_request(request, None, 302, "Found", {}, "https://evil.example/x")
+        with self.assertRaises(net.UnsafeUrlError):
+            handler.redirect_request(request, None, 302, "Found", {}, "http://github.com/x")
+        with self.assertRaises(net.UnsafeUrlError):
+            handler.redirect_request(request, None, 302, "Found", {}, "file:///C:/x")
+        allowed = handler.redirect_request(
+            request, None, 302, "Found", {}, "https://github.com/next"
+        )
+        self.assertEqual(allowed.full_url, "https://github.com/next")
+
+    def test_open_external_url_checks_scheme_and_host(self) -> None:
+        with mock.patch.object(net.webbrowser, "open") as browser:
+            self.assertTrue(net.open_external_url("https://github.com/x", ("github.com",)))
+            browser.assert_called_once_with("https://github.com/x")
+        with mock.patch.object(net.webbrowser, "open") as browser:
+            self.assertFalse(net.open_external_url("https://evil.example/x", ("github.com",)))
+            self.assertFalse(net.open_external_url("http://github.com/x"))
+            self.assertFalse(net.open_external_url("javascript:alert(1)"))
+            browser.assert_not_called()
+
+
+class SecurityPackTests(unittest.TestCase):
+    def test_inspect_mrpack_skips_unsafe_entries(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            archive = Path(folder) / "unsafe.mrpack"
+            index = {
+                "formatVersion": 1,
+                "name": "Unsafe",
+                "files": [
+                    {"path": "mods/a.jar", "hashes": {"sha1": "aa"}, "fileSize": 5,
+                     "downloads": ["file:///C:/Windows/win.ini"]},
+                    {"path": "mods/b.jar", "fileSize": 5,
+                     "downloads": ["https://cdn.modrinth.com/b.jar"]},
+                    {"path": "mods/c.jar", "hashes": {"sha1": "cc"}, "fileSize": 5,
+                     "downloads": ["https://cdn.modrinth.com/c.jar"]},
+                    {"path": "mods/d.jar", "hashes": {"sha1": "dd"}, "fileSize": 5,
+                     "downloads": ["https://evil.example/d.jar"]},
+                ],
+            }
+            with zipfile.ZipFile(archive, "w") as handle:
+                handle.writestr("modrinth.index.json", json.dumps(index))
+            plan = modpacks.inspect(archive)
+        self.assertEqual([item["path"] for item in plan["files"]], ["mods/c.jar"])
+        self.assertEqual(len(plan["warnings"]), 3)
+
+
+class SecuritySkinTests(unittest.TestCase):
+    def test_check_url_rejects_local_addresses(self) -> None:
+        for bad in (
+            "https://localhost/skin.png",
+            "https://127.0.0.1/skin.png",
+            "https://10.0.0.1/skin.png",
+            "https://192.168.1.1/skin.png",
+            "https://169.254.169.254/skin.png",
+            "https://[::1]/skin.png",
+            "https://[0:0:0:0:0:0:0:1]/skin.png",
+        ):
+            with self.assertRaises(skins.SkinError):
+                skins._check_url(bad)
+
+
+class SecurityUpdateTests(unittest.TestCase):
+    setup = "https://github.com/Vleyz25/VleyzLauncher/releases/latest/download/VleyzLauncher-Setup.exe"
+
+    def test_download_update_requires_digest(self) -> None:
+        info = {"setup_url": self.setup, "setup_size": 10, "digest": ""}
+        with tempfile.TemporaryDirectory() as folder:
+            with mock.patch.object(updates.net, "download") as download:
+                with self.assertRaises(updates.net.DownloadError):
+                    updates.download_update(info, Path(folder) / "Setup.exe")
+                download.assert_not_called()
+
+    def test_download_update_rejects_bad_hash(self) -> None:
+        info = {"setup_url": self.setup, "setup_size": 0, "digest": "sha256:" + "0" * 64}
+
+        def fake_download(url, dest, **kwargs):
+            Path(dest).write_bytes(b"not the installer")
+
+        with tempfile.TemporaryDirectory() as folder:
+            dest = Path(folder) / "Setup.exe"
+            with mock.patch.object(updates.net, "download", side_effect=fake_download):
+                with self.assertRaises(updates.net.DownloadError):
+                    updates.download_update(info, dest)
+            self.assertFalse(dest.exists())
+
+    def test_check_rejects_foreign_setup_url(self) -> None:
+        payload = {
+            "tag_name": "v9.0",
+            "html_url": "https://github.com/Vleyz25/VleyzLauncher/releases/tag/v9.0",
+            "assets": [
+                {"name": "VleyzLauncher-Setup.exe",
+                 "browser_download_url": "https://evil.example/Setup.exe",
+                 "digest": "sha256:" + "a" * 64, "size": 100},
+            ],
+        }
+        with mock.patch.object(updates.net, "fetch_json", return_value=payload):
+            info = updates.check("1.6.0")
+        self.assertIsNotNone(info)
+        self.assertEqual(info["setup_url"], "")
 
 
 if __name__ == "__main__":

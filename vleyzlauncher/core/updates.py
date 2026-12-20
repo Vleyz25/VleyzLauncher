@@ -14,6 +14,38 @@ log = logging.getLogger(__name__)
 REPO = "Vleyz25/VleyzLauncher"
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 PAGE_URL = f"https://github.com/{REPO}/releases/latest"
+GITHUB_HOSTS = ("github.com", "githubusercontent.com")
+
+
+def has_digest(info: dict) -> bool:
+    """Есть ли у релиза корректная контрольная сумма SHA256 установщика."""
+    digest = str((info or {}).get("digest") or "").strip().lower()
+    if not digest.startswith("sha256:"):
+        return False
+    value = digest.split(":", 1)[1]
+    return len(value) == 64 and all(ch in "0123456789abcdef" for ch in value)
+
+
+def _check_setup_url(url: str) -> str:
+    """Оставляет адрес установщика, только если это https на GitHub."""
+    if not url:
+        return ""
+    try:
+        return net.validate_url(url, GITHUB_HOSTS)
+    except net.DownloadError as exc:
+        log.info("адрес установщика отклонён: %s", exc)
+        return ""
+
+
+def release_url(info: dict) -> str:
+    """Страница релиза для открытия в браузере."""
+    url = str((info or {}).get("url") or "")
+    if not url:
+        return PAGE_URL
+    try:
+        return net.validate_url(url, GITHUB_HOSTS)
+    except net.DownloadError:
+        return PAGE_URL
 
 
 def _parts(value: str) -> tuple[int, ...]:
@@ -74,7 +106,7 @@ def _from_api(current: str) -> dict | None:
         "version": tag.lstrip("vV") or tag,
         "tag": tag,
         "url": str(data.get("html_url") or PAGE_URL),
-        "setup_url": str((setup or {}).get("browser_download_url") or ""),
+        "setup_url": _check_setup_url(str((setup or {}).get("browser_download_url") or "")),
         "setup_size": int((setup or {}).get("size") or 0),
         "digest": str((setup or {}).get("digest") or ""),
         "notes": str(data.get("body") or "").strip()[:700],
@@ -91,7 +123,9 @@ def _from_web(current: str) -> dict | None:
         "version": version,
         "tag": tag,
         "url": f"https://github.com/{REPO}/releases/tag/{tag}",
-        "setup_url": f"https://github.com/{REPO}/releases/latest/download/VleyzLauncher-Setup.exe",
+        "setup_url": _check_setup_url(
+            f"https://github.com/{REPO}/releases/latest/download/VleyzLauncher-Setup.exe"
+        ),
         "setup_size": 0,
         "digest": "",
         "notes": "",
@@ -126,6 +160,11 @@ def download_update(info: dict, dest: Path, on_bytes=None, cancel=None) -> Path:
     url = str(info.get("setup_url") or "")
     if not url:
         raise net.DownloadError("в последнем релизе нет установщика")
+    if not has_digest(info):
+        raise net.DownloadError(
+            "В описании обновления нет контрольной суммы SHA256 установщика — скачивание отменено"
+        )
+    url = net.validate_url(url, GITHUB_HOSTS)
     dest = Path(dest)
     net.download(
         url,
@@ -133,12 +172,11 @@ def download_update(info: dict, dest: Path, on_bytes=None, cancel=None) -> Path:
         size=int(info.get("setup_size") or 0) or None,
         on_bytes=on_bytes,
         cancel=cancel,
+        allowed_hosts=GITHUB_HOSTS,
     )
-    digest = str(info.get("digest") or "")
-    if digest.startswith("sha256:"):
-        if net.sha256_file(dest) != digest.split(":", 1)[1].lower():
-            dest.unlink(missing_ok=True)
-            raise net.DownloadError("SHA256 установщика не совпал")
+    if net.sha256_file(dest) != str(info.get("digest") or "").strip().lower().split(":", 1)[1]:
+        dest.unlink(missing_ok=True)
+        raise net.DownloadError("SHA256 установщика не совпал")
     return dest
 
 

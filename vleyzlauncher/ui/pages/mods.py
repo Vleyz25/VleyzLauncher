@@ -9,10 +9,10 @@
 from __future__ import annotations
 
 import threading
-import webbrowser
 from typing import TYPE_CHECKING
 
 from ...core import catalog, loaders, modrinth, mods as mods_core, paths
+from ...core.net import open_external_url
 from ... import i18n
 from .. import draw, theme
 from ..layout import CX0, CX1
@@ -507,10 +507,7 @@ def _browse(detail: dict) -> None:
     if not url and detail.get("slug"):
         url = f"https://modrinth.com/mod/{detail['slug']}"
     if url:
-        try:
-            webbrowser.open(url)
-        except OSError:
-            pass
+        open_external_url(url, ("modrinth.com",))
 
 
 def _install(app: "Launcher", item: dict) -> None:

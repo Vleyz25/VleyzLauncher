@@ -3,13 +3,13 @@ from __future__ import annotations
 import logging
 import os
 import queue
+import re
 import subprocess
 import sys
 import tempfile
 import threading
 import time
 import tkinter as tk
-import webbrowser
 from pathlib import Path
 from tkinter import filedialog, messagebox
 
@@ -40,7 +40,7 @@ from ..core import skins as skins_core
 from ..core import updates as updates_core
 from ..core import versions as version_core
 from ..core.installer import InstallError, Installer, Progress, uninstall
-from ..core.net import DownloadCancelled
+from ..core.net import DownloadCancelled, open_external_url
 from . import draw, festive, pages, theme
 from .layout import (
     BAR_H,
@@ -73,6 +73,18 @@ from .layout import (
 from .widgets import CanvasButton
 
 log = logging.getLogger("vleyz.ui")
+
+
+def _setup_path(info: dict) -> Path:
+    """Путь установщика во временной папке: только безопасные символы версии."""
+    raw = str((info or {}).get("version") or "")
+    safe = re.sub(r"[^0-9A-Za-z._-]", "", raw).strip("._-")[:32] or "new"
+    root = Path(tempfile.gettempdir()).resolve()
+    dest = (root / f"VleyzLauncher-Setup-{safe}.exe").resolve()
+    if dest.parent != root:
+        dest = root / "VleyzLauncher-Setup-new.exe"
+    return dest
+
 
 NAV = [
     ("home", "Главная"),
@@ -213,7 +225,6 @@ class Launcher(tk.Tk):
         self._load_releases()
         self.after(1200, self._check_updates)
         self.after(30 * 60 * 1000, self._repeat_update_check)
-        self.after(700, self._show_close_notice)
         if self.game:
             self._resolve_choices()
             self._detect_java()
@@ -368,57 +379,47 @@ class Launcher(tk.Tk):
             messagebox.showinfo(i18n.tr("Обновление"),
                                 i18n.tr(f"У вас последняя версия — {APP_VERSION}."))
 
+    def _update_installable(self, info: dict) -> bool:
+        """Можно ли скачать установщик: нужны frozen-сборка, адрес и SHA256."""
+        return bool(
+            getattr(sys, "frozen", False)
+            and (info or {}).get("setup_url")
+            and updates_core.has_digest(info or {})
+        )
+
+    def _open_release_page(self, info: dict) -> None:
+        open_external_url(updates_core.release_url(info or {}), updates_core.GITHUB_HOSTS)
+
     def _prompt_update(self) -> None:
         """Само предложение обновиться при запуске: окно, а не только кнопка."""
         info = self.update_info
         if not info:
             return
         version = info.get("version") or i18n.tr("новую версию")
+        if not self._update_installable(info):
+            self._open_release_page(info)
+            return
         if not messagebox.askyesno(
             i18n.tr("Обновление"),
             i18n.tr(
                 f"Вышла версия {version}.\nСейчас у вас {APP_VERSION}.\n\n"
-                "Это финальная версия: проект закрыт, обновлений больше не будет.\n\n"
                 "Скачать и установить сейчас? Лаунчер закроется и запустится снова."
             ),
         ):
             return
-        if not getattr(sys, "frozen", False) or not info.get("setup_url"):
-            webbrowser.open(updates_core.download_url(info))
-            return
         self._download_update(info)
-
-    def _show_close_notice(self) -> None:
-        """Одноразовое сообщение: проект закрыт, версия финальная."""
-        if self.cfg.get("close_notice"):
-            return
-        self.cfg["close_notice"] = True
-        try:
-            paths.save_config(self.cfg)
-        except OSError as exc:
-            log.info("не удалось сохранить отметку о закрытии: %s", exc)
-        messagebox.showinfo(
-            i18n.tr("Проект закрыт"),
-            i18n.tr(
-                f"Vleyz Launcher больше не развивается.\n"
-                f"{APP_VERSION} — финальная версия.\n\n"
-                "Скачивать версии игры, ставить моды и запускать Minecraft можно\n"
-                "как раньше, но новых обновлений и исправлений не будет."
-            ),
-        )
 
     def _open_privacy(self) -> None:
         """Открывает политику конфиденциальности на сайте проекта."""
-        webbrowser.open("https://vleyz25.github.io/VleyzLauncher/privacy.html")
+        open_external_url(
+            "https://vleyz25.github.io/VleyzLauncher/privacy.html", ("vleyz25.github.io",)
+        )
 
     def _open_update(self) -> None:
         info = self.update_info or {}
-        url = updates_core.download_url(info)
-        if not url:
-            return
-        if not getattr(sys, "frozen", False) or not info.get("setup_url"):
+        if not self._update_installable(info):
             # Из исходников нельзя заменить запущенный процесс — ведём на релиз.
-            webbrowser.open(url)
+            self._open_release_page(info)
             return
         version = info.get("version") or i18n.tr("новую версию")
         if not messagebox.askyesno(
@@ -434,12 +435,15 @@ class Launcher(tk.Tk):
     def _download_update(self, info: dict) -> None:
         if self._update_busy:
             return
+        if not self._update_installable(info):
+            self._open_release_page(info)
+            return
         self._update_busy = True
         if self.update_button is not None:
             self.update_button.set_enabled(False)
             self.update_button.set_label("Скачиваю…")
         total = int(info.get("setup_size") or 0)
-        dest = Path(tempfile.gettempdir()) / f"VleyzLauncher-Setup-{info.get('version') or 'new'}.exe"
+        dest = _setup_path(info)
         state = {"done": 0, "pct": -1}
 
         def on_bytes(count: int) -> None:
@@ -1824,10 +1828,7 @@ class Launcher(tk.Tk):
 
     def _ms_open_uri(self) -> None:
         uri = str(self._ms.get("uri") or "https://www.microsoft.com/link")
-        try:
-            webbrowser.open(uri)
-        except Exception:  # noqa: BLE001 - нет браузера — код можно ввести вручную
-            pass
+        open_external_url(uri, ("microsoft.com",))
 
     def _ms_finishing(self) -> None:
         self._ms["stage"] = "finishing"
@@ -3851,7 +3852,8 @@ class Launcher(tk.Tk):
                           theme.MUTED, "normal", "w", ("modal", tag))
                 url = str(item.get("url") or "")
                 if url:
-                    cv.tag_bind(tag, "<Button-1>", lambda _e, link=url: webbrowser.open(link))
+                    cv.tag_bind(tag, "<Button-1>",
+                                lambda _e, link=url: open_external_url(link, ("minecraft.net",)))
                     cv.tag_bind(tag, "<Enter>", lambda _e: cv.configure(cursor="hand2"))
                     cv.tag_bind(tag, "<Leave>", lambda _e: cv.configure(cursor=""))
             if not (getattr(self, "news_items", None) or []):

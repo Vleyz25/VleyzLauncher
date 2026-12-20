@@ -13,8 +13,10 @@
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import logging
 import re
+import socket
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -37,6 +39,27 @@ SKIN_SIZES = ((64, 64), (64, 32))
 
 _NICK = re.compile(r"^[A-Za-z0-9_]{1,16}$")
 _BLOCKED_HOSTS = ("localhost", "127.", "0.0.0.0", "[::1]", ".local")
+
+
+class _SafeRedirect(urllib.request.HTTPRedirectHandler):
+    """Проверяет адрес каждого перехода по редиректу."""
+
+    max_redirections = 5
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target = urllib.parse.urljoin(req.full_url, str(newurl))
+        _check_url(target)
+        return super().redirect_request(req, fp, code, msg, headers, target)
+
+
+def _global_ip(raw: str) -> bool:
+    try:
+        ip = ipaddress.ip_address(raw.split("%", 1)[0])
+    except ValueError:
+        return False
+    return not (ip.is_private or ip.is_loopback or ip.is_link_local
+                or ip.is_reserved or ip.is_multicast or ip.is_unspecified
+                or getattr(ip, "is_site_local", False))
 
 
 class SkinError(Exception):
@@ -141,11 +164,28 @@ def skin(data_dir: Path, nick: str, refresh: bool = False) -> Path:
 def _check_url(url: str) -> str:
     url = str(url or "").strip()
     parsed = urllib.parse.urlparse(url)
-    if parsed.scheme not in ("http", "https") or not parsed.netloc:
-        raise SkinError("Нужна прямая ссылка http(s) на PNG-файл скина")
-    host = parsed.hostname or ""
-    if any(host.startswith(item) or host.endswith(item) for item in _BLOCKED_HOSTS):
+    if parsed.scheme != "https" or not parsed.netloc:
+        raise SkinError("Нужна прямая ссылка https на PNG-файл скина")
+    if parsed.username is not None or parsed.password is not None:
+        raise SkinError("Ссылки с логином и паролем не поддерживаются")
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
+    if not host:
+        raise SkinError("Нужна прямая ссылка https на PNG-файл скина")
+    if host in ("localhost", "0.0.0.0") or host.startswith("127.") or host.endswith((".local", ".localhost")):
         raise SkinError("Ссылки на локальную сеть не поддерживаются")
+    try:
+        port = parsed.port or 443
+    except ValueError as exc:
+        raise SkinError("Некорректный порт в ссылке") from exc
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except OSError as exc:
+        raise SkinError(f"Не удалось проверить адрес сайта: {exc}") from exc
+    if not infos:
+        raise SkinError("Не удалось проверить адрес сайта")
+    for info in infos:
+        if not _global_ip(str(info[4][0])):
+            raise SkinError("Ссылки на локальную сеть не поддерживаются")
     return url
 
 
@@ -155,8 +195,11 @@ def from_url(data_dir: Path, url: str) -> Path:
     name = hashlib.sha1(url.encode("utf-8")).hexdigest()[:12]
     target = _cache_dir(data_dir) / f"url-{name}.png"
     request = urllib.request.Request(url, headers={"User-Agent": net.USER_AGENT})
+    opener = urllib.request.build_opener(_SafeRedirect())
     try:
-        with urllib.request.urlopen(request, timeout=25) as response:
+        with opener.open(request, timeout=25) as response:
+            final = str(response.geturl() or url)
+            _check_url(final)
             body_bytes = _read_limited(response)
     except urllib.error.HTTPError as exc:
         raise SkinError(f"Сайт ответил ошибкой {exc.code}") from exc
